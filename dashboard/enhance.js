@@ -11,16 +11,12 @@
   const $$ = s => Array.from(document.querySelectorAll(s));
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const MINI_LABELS = {
-    overview: 'Home', operator: 'Operator', pipeline: 'Pipeline',
-    campaign: 'Campaign', calendar: 'Calendar', analytics: 'Stats', readiness: 'Checks', settings: 'Setup'
-  };
   function ensureMiniLabels() {
     $$('.nav-item').forEach(item => {
       if (!item.querySelector('.mini-label')) {
         const span = document.createElement('span');
         span.className = 'mini-label';
-        span.textContent = MINI_LABELS[item.dataset.view] || item.textContent.trim();
+        span.textContent = item.dataset.label || item.textContent.trim();
         item.appendChild(span);
       }
     });
@@ -29,13 +25,15 @@
   setInterval(ensureMiniLabels, 4000);
 
   /* ---------- 1. View choreography ---------- */
+  // Order follows the rooms, so views slide in the direction of the sidebar.
   const VIEW_META = {
-    overview: ['OPERATOR OVERVIEW', 'Know what happens next.', 'Overview'],
-    operator: ['AUTONOMOUS OPERATOR', 'Give Lumen the strategy.', 'Operator'],
-    pipeline: ['CONTENT OPERATIONS', 'From idea to published.', 'Pipeline'],
-    campaign: ['CAMPAIGN CLIPS', 'Build a campaign-ready video.', 'Campaign clips'],
-    calendar: ['EDITORIAL PLANNING', 'Plan before you generate.', 'Calendar'],
-    analytics: ['PERFORMANCE', 'Turn results into the next move.', 'Analytics'],
+    overview: ['STUDIO HOME', 'Know what happens next.', 'Home'],
+    operator: ['CREATE FROM SCRATCH', 'Give Lumen the strategy.', 'Idea finder'],
+    campaign: ['CLIP TO SHORTS', 'Build a campaign-ready video.', 'Campaign clips'],
+    templates: ['TEMPLATE MAKER', 'Repeatable formats, coming soon.', 'Template Maker'],
+    pipeline: ['LIBRARY & PUBLISH', 'From idea to published.', 'Review'],
+    calendar: ['LIBRARY & PUBLISH', 'Plan before you generate.', 'Calendar'],
+    analytics: ['LIBRARY & PUBLISH', 'Turn results into the next move.', 'Analytics'],
     readiness: ['PRODUCTION READINESS', 'Verify before autonomy runs.', 'Readiness'],
     settings: ['CHANNEL GUARDRAILS', 'Make every agent sound like you.', 'Setup']
   };

@@ -21,15 +21,21 @@
         <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
         <span><strong id="brand-name">Automation Studio</strong><small>Operator console</small></span>
       </a>
-      <p class="sidebar-label" aria-hidden="true">Workspace</p>
+      <p class="sidebar-label" aria-hidden="true">Rooms</p>
+      <!-- Sidebar = the four rooms (what you make), then studio tools. Room tabs are listed in ROOMS in app.js. -->
       <nav aria-label="Main navigation">
-        <button class="nav-item active" data-view="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="9.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="1.5"/><rect x="13.5" y="11.5" width="7.5" height="9.5" rx="1.5"/><rect x="3" y="15.5" width="7.5" height="5.5" rx="1.5"/></svg> Overview</button>
-        <button class="nav-item" data-view="operator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg> Autonomous operator</button>
-        <button class="nav-item" data-view="pipeline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17.5" cy="6" r="2"/><circle cx="14.5" cy="18" r="2"/></svg> Pipeline <b id="review-badge" class="badge hidden">0</b></button>
-        <button class="nav-item" data-view="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M7.5 13.5h3v3h-3z"/></svg> Calendar & ideas</button>
-        <button class="nav-item" data-view="analytics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5h17"/><path d="M6.5 20V11M11 20V4.5M15.5 20v-7M20 20V8.5"/></svg> Analytics</button>
-        <button class="nav-item" data-view="readiness"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l7.5 3v6c0 4.8-3.2 8.2-7.5 9.4-4.3-1.2-7.5-4.6-7.5-9.4v-6z"/><path d="M8.8 12.2l2.3 2.3 4.4-4.6"/></svg> Production readiness</button>
-        <button class="nav-item" data-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.34 1.87l.06.06a2 2 0 11-2.83 2.83l-.06-.06A1.7 1.7 0 0015 19.4a1.7 1.7 0 00-1 1.55V21a2 2 0 11-4 0v-.09A1.7 1.7 0 009 19.4a1.7 1.7 0 00-1.87.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.7 1.7 0 004.6 15a1.7 1.7 0 00-1.55-1H3a2 2 0 110-4h.09A1.7 1.7 0 004.6 9a1.7 1.7 0 00-.33-1.87l-.06-.06a2 2 0 112.83-2.83l.06.06A1.7 1.7 0 009 4.6a1.7 1.7 0 001-1.55V3a2 2 0 114 0v.09a1.7 1.7 0 001 1.51 1.7 1.7 0 001.87-.34l.06-.06a2 2 0 112.83 2.83l-.06.06A1.7 1.7 0 0019.4 9c.28.66.9 1.05 1.55 1H21a2 2 0 110 4h-.09a1.7 1.7 0 00-1.51 1z"/></svg> Channel setup</button>
+        <button class="nav-item active" data-view="overview" data-room="home" data-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="9.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="1.5"/><rect x="13.5" y="11.5" width="7.5" height="9.5" rx="1.5"/><rect x="3" y="15.5" width="7.5" height="5.5" rx="1.5"/></svg> Home</button>
+        <!-- Room 1: Create from Scratch -->
+        <button class="nav-item" data-view="operator" data-room="create" data-label="Create"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg> Create from Scratch</button>
+        <!-- Room 2: Clip to Shorts -->
+        <button class="nav-item" data-view="campaign" data-room="clip" data-label="Clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><path d="M8.2 8l11.3 9M8.2 16l11.3-9"/></svg> Clip to Shorts</button>
+        <!-- Room 3: Template Maker -->
+        <button class="nav-item" data-view="templates" data-room="templates" data-label="Templates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="6" rx="1.5"/><rect x="3" y="12" width="8" height="9" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/></svg> Template Maker</button>
+        <!-- Room 4: Library &amp; Publish -->
+        <button class="nav-item" data-view="pipeline" data-room="library" data-label="Library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17.5" cy="6" r="2"/><circle cx="14.5" cy="18" r="2"/></svg> Library &amp; Publish <b id="review-badge" class="badge hidden">0</b></button>
+        <!-- Studio tools -->
+        <button class="nav-item" data-view="readiness" data-room="readiness" data-label="Checks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l7.5 3v6c0 4.8-3.2 8.2-7.5 9.4-4.3-1.2-7.5-4.6-7.5-9.4v-6z"/><path d="M8.8 12.2l2.3 2.3 4.4-4.6"/></svg> Production readiness</button>
+        <button class="nav-item" data-view="settings" data-room="settings" data-label="Setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.34 1.87l.06.06a2 2 0 11-2.83 2.83l-.06-.06A1.7 1.7 0 0015 19.4a1.7 1.7 0 00-1 1.55V21a2 2 0 11-4 0v-.09A1.7 1.7 0 009 19.4a1.7 1.7 0 00-1.87.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.7 1.7 0 004.6 15a1.7 1.7 0 00-1.55-1H3a2 2 0 110-4h.09A1.7 1.7 0 004.6 9a1.7 1.7 0 00-.33-1.87l-.06-.06a2 2 0 112.83-2.83l.06.06A1.7 1.7 0 009 4.6a1.7 1.7 0 001-1.55V3a2 2 0 114 0v.09a1.7 1.7 0 001 1.51 1.7 1.7 0 001.87-.34l.06-.06a2 2 0 112.83 2.83l-.06.06A1.7 1.7 0 0019.4 9c.28.66.9 1.05 1.55 1H21a2 2 0 110 4h-.09a1.7 1.7 0 00-1.51 1z"/></svg> Channel setup</button>
       </nav>
       <div class="sidebar-footer">
         <div class="system-pill"><i id="system-dot"></i><span id="system-label">Connecting…</span></div>
@@ -51,6 +57,11 @@
         </div>
       </header>
 
+      <div id="room-tabs" class="room-tabs hidden" role="tablist" aria-label="Screens in this room"></div>
+
+      <!-- ============================================================
+           HOME · entry point to the four rooms
+           ============================================================ -->
       <section id="overview-view" class="view active">
         <header class="studio-hero" aria-labelledby="studio-hero-title">
           <div class="studio-hero-copy">
@@ -118,26 +129,27 @@
           <div class="launcher-heading">
             <div><h2 id="launcher-title">What are you making today?</h2><p>Choose a workflow. Your existing review, safety, and publishing controls remain in place.</p></div>
           </div>
+          <!-- One card per room. The small line under each names the engines that room runs on. -->
           <div class="launcher-grid">
             <article class="launcher-card launcher-create">
-              <div class="launcher-preview"><div class="launcher-icon">✦</div><span class="engine-badge">Narrative · AI</span></div>
-              <div class="launcher-copy"><h3>Create from an idea</h3><p>Build a new explainer, narrative story, faceless Short, or AI-generated video.</p><span>Script · visuals · voice · review</span><strong class="launcher-next">Next: define your brief</strong></div>
-              <button id="overview-create-button" class="button primary">Start creating <span aria-hidden="true">→</span></button>
+              <div class="launcher-preview"><div class="launcher-icon">✦</div><span class="engine-badge">Room 1</span></div>
+              <div class="launcher-copy"><h3>Create from Scratch</h3><p>Turn a topic into a finished explainer, story, or faceless video.</p><span>Script &amp; SEO · Media &amp; Voice · FFmpeg &amp; Cut · Storage &amp; Gate</span></div>
+              <div class="launcher-actions"><button id="overview-create-button" class="button primary">Start creating <span aria-hidden="true">→</span></button><button class="button secondary" data-view="operator">Find an idea</button></div>
             </article>
-            <article class="launcher-card launcher-campaign">
-              <div class="launcher-preview"><div class="launcher-icon">▣</div><span class="engine-badge">Campaign · Provenance</span></div>
-              <div class="launcher-copy"><h3>Make campaign clips</h3><p>Bring approved source footage into the clip builder, then render, review, and export compliant vertical clips.</p><span>Footage · highlights · compliance · export</span><strong class="launcher-next">Next: choose a campaign</strong></div>
-              <button class="button secondary" data-view="campaign">Open campaign builder <span aria-hidden="true">→</span></button>
+            <article class="launcher-card launcher-clip">
+              <div class="launcher-preview"><div class="launcher-icon">✂</div><span class="engine-badge">Room 2</span></div>
+              <div class="launcher-copy"><h3>Clip to Shorts</h3><p>Cut a long video into vertical Shorts, or build compliant campaign clips.</p><span>FFmpeg &amp; Cut · Storage &amp; Gate</span></div>
+              <div class="launcher-actions"><button class="button secondary" data-view="campaign">Open clipping room <span aria-hidden="true">→</span></button><button class="button ghost" data-view="pipeline">Shorts from a finished video</button></div>
             </article>
-            <article class="launcher-card launcher-shorts">
-              <div class="launcher-preview"><div class="launcher-icon">▣</div><span class="engine-badge">Repurposing · Local</span></div>
-              <div class="launcher-copy"><h3>Turn a video into Shorts</h3><p>Reuse an approved production, select scenes, add captions, and render vertical clips.</p><span>Clips · layouts · captions · schedule</span><strong class="launcher-next">Next: choose a production</strong></div>
-              <button class="button secondary" data-view="pipeline">Create Shorts <span aria-hidden="true">→</span></button>
+            <article class="launcher-card launcher-templates">
+              <div class="launcher-preview"><div class="launcher-icon">▦</div><span class="engine-badge">Room 3 · soon</span></div>
+              <div class="launcher-copy"><h3>Template Maker</h3><p>Repeatable lists, quizzes, stories, and podcast clips.</p><span>Media &amp; Voice · FFmpeg &amp; Cut · Storage &amp; Gate</span></div>
+              <div class="launcher-actions"><button class="button secondary" data-view="templates">See what is planned</button></div>
             </article>
-            <article class="launcher-card launcher-workspace">
-              <div class="launcher-preview"><div class="launcher-icon">◈</div><span class="engine-badge">Workspace · All engines</span></div>
-              <div class="launcher-copy"><h3>Continue working</h3><p>Return to drafts, failed jobs, review decisions, scene repair, or scheduled content.</p><span>Pipeline · review · recovery · publishing</span><strong class="launcher-next">Next: pick up where you left off</strong></div>
-              <button class="button secondary" data-view="pipeline">Open workspace <span aria-hidden="true">→</span></button>
+            <article class="launcher-card launcher-library">
+              <div class="launcher-preview"><div class="launcher-icon">◈</div><span class="engine-badge">Room 4</span></div>
+              <div class="launcher-copy"><h3>Library &amp; Publish</h3><p>Review drafts, schedule releases, and check retention.</p><span>Storage &amp; Gate · YouTube &amp; Data</span></div>
+              <div class="launcher-actions"><button class="button secondary" data-view="pipeline">Open library <span aria-hidden="true">→</span></button></div>
             </article>
           </div>
         </section>
@@ -182,6 +194,10 @@
         </div>
       </section>
 
+      <!-- ============================================================
+           ROOM 1 · CREATE FROM SCRATCH · idea finder and autopilot
+           Engines: Script &amp; SEO, Media &amp; Voice, FFmpeg &amp; Cut, Storage &amp; Gate
+           ============================================================ -->
       <section id="operator-view" class="view">
         <div class="section-intro"><div><h2>Find your video direction</h2><p>Start with a topic you care about. We’ll look for demand, beginner-friendly angles, and useful video opportunities.</p></div><span id="operator-strategy-status" class="status">Not configured</span></div>
         <article class="panel niche-finder-panel">
@@ -224,11 +240,19 @@
         </div>
       </section>
 
+      <!-- ============================================================
+           ROOM 4 · LIBRARY &amp; PUBLISH · review queue (Shorts from a finished video start here)
+           Engines: Storage &amp; Gate, FFmpeg &amp; Cut, YouTube &amp; Data
+           ============================================================ -->
       <section id="pipeline-view" class="view">
         <div class="section-intro"><div><h2>Content pipeline</h2><p>Every generated video, its real state, and the next available action.</p></div><select id="pipeline-filter"><option value="all">All content</option><option value="needs_review">Needs review</option><option value="needs_attention">Needs attention</option><option value="approved">Approved</option><option value="published">Published</option></select></div>
         <div id="pipeline-list" class="pipeline-list"></div>
       </section>
 
+      <!-- ============================================================
+           ROOM 2 · CLIP TO SHORTS · campaign clips (approved footage only)
+           Engines: FFmpeg &amp; Cut, Storage &amp; Gate
+           ============================================================ -->
       <section id="campaign-view" class="view">
         <div class="section-intro"><div><h2>Campaign Clip Builder</h2><p>Choose the campaign brief first. Only its approved source folder can enter the workflow.</p></div><span id="campaign-intake-status" class="status warning">No footage</span></div>
         <article class="panel campaign-selector-panel"><div class="panel-heading"><div><p class="eyebrow">ACTIVE CAMPAIGN</p><h2>Campaign brief</h2></div><button type="button" id="new-campaign-button" class="button secondary small">New campaign</button></div><select id="active-campaign-select" aria-label="Active campaign"></select><p id="active-campaign-folder" class="meta-line"></p></article>
@@ -255,6 +279,23 @@
         <article id="campaign-compliance-panel" class="panel campaign-compliance-panel hidden"><div class="panel-heading"><div><p class="eyebrow">STEP 6 · COMPLIANCE GATE</p><h2>Pre-export review</h2><p>Every check must pass before the three platform exports are created.</p></div><span id="campaign-compliance-status" class="status warning">Not checked</span></div><label id="campaign-output-picker" class="hidden"><span>Rendered clip</span><select id="campaign-output-select" aria-label="Rendered campaign clip"></select></label><div id="campaign-compliance-checks" class="campaign-compliance-checks"></div><button id="campaign-export-button" type="button" class="button primary hidden">Export package</button><div id="campaign-export-files" class="campaign-export-files hidden"></div></article>
       </section>
 
+      <!-- ============================================================
+           ROOM 3 · TEMPLATE MAKER · not built yet
+           ============================================================ -->
+      <section id="templates-view" class="view">
+        <div class="section-intro"><div><h2>Template Maker</h2><p>Fill in a form, get a video in a fixed format. Not built yet.</p></div><span class="status warning">Coming soon</span></div>
+        <article class="panel">
+          <div class="panel-heading"><div><p class="eyebrow">PLANNED FORMATS</p><h2>What this room will make</h2></div></div>
+          <ul class="planned-list"><li>Top 10 lists</li><li>Quizzes</li><li>Story videos</li><li>Podcast audiograms</li></ul>
+          <p class="callout">Until then, the quick-start templates on Home fill in the Create form for you.</p>
+          <button type="button" class="button secondary" data-view="overview">Go to quick starts</button>
+        </article>
+      </section>
+
+      <!-- ============================================================
+           ROOM 4 · LIBRARY &amp; PUBLISH · calendar and idea backlog
+           Engines: Storage &amp; Gate, YouTube &amp; Data
+           ============================================================ -->
       <section id="calendar-view" class="view">
         <div class="split-heading"><div><h2>Calendar & idea backlog</h2><p>Shape the queue before generation starts.</p></div><button id="add-idea-button" class="button secondary">＋ Add idea</button></div>
         <div class="calendar-grid">
@@ -263,6 +304,10 @@
         </div>
       </section>
 
+      <!-- ============================================================
+           ROOM 4 · LIBRARY &amp; PUBLISH · analytics and retention
+           Engines: YouTube &amp; Data
+           ============================================================ -->
       <section id="analytics-view" class="view">
         <div class="section-intro"><div><h2>Performance signals</h2><p>Data translated into decisions, not vanity metrics.</p></div></div>
         <div class="stats-grid analytics-stats">
@@ -300,6 +345,9 @@
         </div>
       </section>
 
+      <!-- ============================================================
+           STUDIO TOOLS · production readiness
+           ============================================================ -->
       <section id="readiness-view" class="view">
         <div class="section-intro readiness-intro">
           <div><h2>Pipeline health</h2><p>Verify every production dependency before automation spends time or credits.</p></div>
@@ -323,6 +371,9 @@
         <p class="callout readiness-policy">A recorded blocking failure stops autonomous generation and publishing until a later run passes. An unverified or stale result remains visible but does not interrupt manual work.</p>
       </section>
 
+      <!-- ============================================================
+           STUDIO TOOLS · channel setup
+           ============================================================ -->
       <section id="settings-view" class="view">
         <form id="profile-form" class="panel settings-form">
           <div class="form-grid">

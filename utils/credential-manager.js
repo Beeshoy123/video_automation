@@ -1,3 +1,4 @@
+// ENGINE: Shared plumbing · used by: all rooms
 const fs = require('fs').promises;
 const path = require('path');
 const { google } = require('googleapis');

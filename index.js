@@ -4,6 +4,10 @@ const express = require('express');
 const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs').promises;
+// ===== SERVER · wires the five engines to the four rooms =====
+// Rooms (dashboard/): Create from Scratch, Clip to Shorts, Template Maker, Library & Publish.
+// Engines (utils/, agents/): Script & SEO, Media & Voice, FFmpeg & Cut, Storage & Gate, YouTube & Data.
+// Dashboard API routes live in routes/operator-routes.js.
 const { Logger } = require('./utils/logger');
 const { Database } = require('./database/db');
 const { CredentialManager } = require('./utils/credential-manager');
@@ -254,6 +258,7 @@ class YouTubeAutomationAgent {
     }
     
     // Main dashboard route
+    // ===== Server pages and health =====
     this.app.get('/', (req, res) => {
       res.sendFile(path.join(__dirname, 'dashboard', 'index.html'));
     });
@@ -298,6 +303,7 @@ class YouTubeAutomationAgent {
       });
     });
 
+    // ===== ROOM 1 · CREATE FROM SCRATCH · music, voices, media (engine: Media & Voice) =====
     this.app.get('/api/music', async (_req, res) => {
       try {
         const tracks = await musicLibrary.listTracks();
@@ -367,6 +373,7 @@ class YouTubeAutomationAgent {
     });
 
     // Manual content generation
+    // ===== ROOM 1 · CREATE FROM SCRATCH · start generation =====
     this.app.post('/generate', this.requireAPIKey(), async (req, res) => {
       try {
         if (this.setupRequired) {
@@ -407,6 +414,7 @@ class YouTubeAutomationAgent {
     });
 
     // Get analytics
+    // ===== ROOM 4 · LIBRARY & PUBLISH · analytics, schedule, publish (engine: YouTube & Data) =====
     this.app.get('/analytics', async (req, res) => {
       try {
         if (!this.agents.analytics) return res.json({ totalVideos: 0, averagePerformanceScore: 0, topPerformers: [], insights: [], learning: null });

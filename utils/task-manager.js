@@ -1,3 +1,4 @@
+// ENGINE: Shared plumbing · used by: all rooms
 class TaskManager {
   constructor(options = {}) {
     this.maxConcurrent = Math.max(1, Number(options.maxConcurrent ?? 1));

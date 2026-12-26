@@ -1,3 +1,4 @@
+// ENGINE: Script & SEO · used by: Create from Scratch
 const sharp = require('sharp');
 const path = require('path');
 const fs = require('fs').promises;

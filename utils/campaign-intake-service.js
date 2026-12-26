@@ -1,3 +1,4 @@
+// ENGINE: Storage & Gate · used by: all rooms
 const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs').promises;

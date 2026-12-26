@@ -1,3 +1,4 @@
+// ENGINE: Shared plumbing · used by: all rooms
 const CONFIG_SCHEMA_VERSION = 2;
 const SUPPORTED_CONFIG_VERSIONS = new Set([1, 2]);
 

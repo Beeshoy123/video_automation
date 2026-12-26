@@ -1,3 +1,4 @@
+// Dashboard API, grouped by room. Each handler calls into the engines in utils/ and agents/.
 const path = require('path');
 const fs = require('fs').promises;
 const express = require('express');
@@ -42,6 +43,8 @@ function registerOperatorRoutes(context) {
 
   const protect = requireAPIKey();
 
+  // ===== ROOM 2 · CLIP TO SHORTS · campaign clips =====
+  // Engines: FFmpeg & Cut, Storage & Gate
   app.get('/api/campaigns', async (_req, res) => {
     try { return res.json(await campaignIntake.listCampaigns()); } catch (error) { return res.status(500).json({ error: error.message }); }
   });
@@ -146,6 +149,7 @@ function registerOperatorRoutes(context) {
     } catch (error) { return res.status(error.status || 500).json({ success: false, error: error.message, report: error.report }); }
   });
 
+  // ===== HOME AND LIBRARY · dashboard data and generation jobs =====
   app.get('/api/dashboard', async (_req, res) => {
     try {
       const campaignCatalog = await campaignIntake.listCampaigns();
@@ -220,6 +224,7 @@ function registerOperatorRoutes(context) {
     return res.json(job);
   });
 
+  // ===== ROOM 4 · LIBRARY & PUBLISH · platform export packages =====
   app.post('/api/content/:productionId/platform-package', requireAPIKey(), async (req, res) => {
     try {
       const bundle = await db.getProductionBundle(req.params.productionId);
@@ -264,6 +269,7 @@ function registerOperatorRoutes(context) {
     }
   });
 
+  // ===== STUDIO TOOLS · job recovery and readiness =====
   app.post('/api/jobs/:jobId/resume', protect, async (req, res) => {
     try {
       const result = await resumeGenerationJob(req.params.jobId, { stage: req.body?.stage });
@@ -301,6 +307,8 @@ function registerOperatorRoutes(context) {
     return res.json({ success: true, result: updated });
   });
 
+  // ===== ROOM 1 · CREATE FROM SCRATCH · review and repair a production =====
+  // Engines: Media & Voice, FFmpeg & Cut, Storage & Gate
   app.get('/api/content/:productionId', async (req, res) => {
     let bundle = await db.getProductionBundle(req.params.productionId);
     if (!bundle) return res.status(404).json({ error: 'Content not found' });
@@ -371,6 +379,7 @@ function registerOperatorRoutes(context) {
     }
   });
 
+  // ===== ROOM 2 · CLIP TO SHORTS · Shorts from a finished video =====
   app.post('/api/content/:productionId/shorts/propose', protect, async (req, res) => {
     try {
       if (!shorts) return res.status(503).json({ error: 'Shorts repurposing requires completed setup' });
@@ -427,6 +436,7 @@ function registerOperatorRoutes(context) {
     }
   });
 
+  // ===== ROOM 1 · CREATE FROM SCRATCH · narration and scene rebuild =====
   app.post('/api/content/:productionId/scenes/:sceneId/narration', protect, async (req, res) => {
     try {
       if (!scenes) return res.status(503).json({ error: 'Narration recovery requires completed setup' });
@@ -520,6 +530,7 @@ function registerOperatorRoutes(context) {
     }
   });
 
+  // ===== ROOM 4 · LIBRARY & PUBLISH · approve, reject, download =====
   app.post('/api/content/:productionId/approve', protect, async (req, res) => {
     try {
       const result = await approveContent(req.params.productionId, req.body || {});
@@ -608,6 +619,8 @@ function registerOperatorRoutes(context) {
     }
   });
 
+  // ===== ROOM 1 · CREATE FROM SCRATCH · channel profile, idea finder, autopilot =====
+  // Engine: Script & SEO
   app.put('/api/profile', protect, async (req, res) => {
     try {
       const profile = validateProfile(req.body || {});
@@ -675,6 +688,7 @@ function registerOperatorRoutes(context) {
     return res.json({ success: true, result: run });
   });
 
+  // ===== ROOM 4 · LIBRARY & PUBLISH · sources and claims =====
   app.put('/api/content/:productionId/provenance', protect, async (req, res) => {
     try {
       const bundle = await db.getProductionBundle(req.params.productionId);
@@ -704,6 +718,7 @@ function registerOperatorRoutes(context) {
     }
   });
 
+  // ===== ROOM 1 · CREATE FROM SCRATCH · resume an autopilot run =====
   app.post('/api/operator/runs/:runId/resume', protect, async (req, res) => {
     try {
       if (setupRequired || !agents.strategy) {
@@ -718,6 +733,8 @@ function registerOperatorRoutes(context) {
     }
   });
 
+  // ===== ROOM 4 · LIBRARY & PUBLISH · learning, retention, ideas =====
+  // Engine: YouTube & Data
   app.post('/api/learning/recommendations/:recommendationId/:action', protect, async (req, res) => {
     const { recommendationId, action } = req.params;
     if (!['approve', 'reject'].includes(action)) {
@@ -790,6 +807,7 @@ function registerOperatorRoutes(context) {
     return res.status(202).json({ success: true, result: job });
   });
 
+  // ===== STUDIO TOOLS · automation, settings, config, notifications =====
   app.post('/api/automation/:action', protect, async (req, res) => {
     if (!scheduler) return res.status(409).json({ error: 'Finish setup before controlling automation' });
     const { action } = req.params;

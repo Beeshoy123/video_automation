@@ -1,3 +1,4 @@
+// ENGINE: Script & SEO · used by: Create from Scratch
 const OpenAI = require('openai');
 const { Logger } = require('./logger');
 

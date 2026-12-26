@@ -1,3 +1,4 @@
+// ENGINE: Storage & Gate · used by: all rooms
 const crypto = require('crypto');
 
 const SOURCE_TYPES = new Set(['article', 'video', 'dataset', 'official', 'asset', 'other']);

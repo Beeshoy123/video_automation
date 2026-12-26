@@ -1,3 +1,4 @@
+// ENGINE: Shared plumbing · used by: all rooms
 function validateGenerateRequestBody(body = {}) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return { valid: false, status: 400, error: 'Request body must be a JSON object' };

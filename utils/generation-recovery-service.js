@@ -1,3 +1,4 @@
+// ENGINE: Storage & Gate · used by: all rooms
 const fs = require('fs').promises;
 
 const GENERATION_STAGES = [

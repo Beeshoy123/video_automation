@@ -1,3 +1,4 @@
+// ENGINE: Shared plumbing · used by: all rooms
 const winston = require('winston');
 const path = require('path');
 const chalk = require('chalk');

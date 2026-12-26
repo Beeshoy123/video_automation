@@ -1,3 +1,8 @@
+// Dashboard script. Sections are marked by room (what you make):
+//   Home · Room 1 Create from Scratch · Room 2 Clip to Shorts · Room 3 Template Maker
+//   Room 4 Library & Publish · Studio tools
+// Screen-to-room mapping: ROOMS, further down.
+// ===== SHARED · state and helpers =====
 const ui = {
   state: null,
   currentView: 'overview',
@@ -90,6 +95,7 @@ function statusChip(value) {
   return `<span class="status ${escapeHTML(safe)}">${escapeHTML(label(safe))}</span>`;
 }
 
+// ===== HOME · load and render the dashboard =====
 async function refreshDashboard(silent = false) {
   if (ui.refreshing) return;
   ui.refreshing = true;
@@ -194,6 +200,7 @@ document.addEventListener('click', event => {
   }
 });
 
+// ===== ROOM 2 · CLIP TO SHORTS · campaign intake view =====
 function activeCampaign() {
   return (ui.state?.campaignCatalog?.campaigns || []).find(campaign => campaign.id === ui.state?.campaignCatalog?.activeCampaignId) || ui.state?.campaignIntake?.campaign || {};
 }
@@ -216,6 +223,7 @@ function renderCampaignIntake(intake = {}) {
   list.innerHTML = assets.length ? assets.slice().reverse().map(asset => `<article class="campaign-asset"><div><strong>${escapeHTML(asset.filename)}</strong><span>${escapeHTML(asset.mimeType)} · ${(Number(asset.sizeBytes || 0) / 1024 / 1024).toFixed(1)} MB</span></div><div><span class="status success">Approved source</span><small>SHA-256 ${escapeHTML(asset.sha256.slice(0, 16))}… · ${formatDate(asset.provenance?.capturedAt)}</small><button type="button" class="button secondary small" data-analyze-campaign-asset="${escapeHTML(asset.id)}">Analyze highlights</button></div></article>`).join('') : empty('Upload the first approved MediaSilo file to begin clip selection.');
 }
 
+// ===== HOME AND LIBRARY · jobs, readiness, review queue, calendar =====
 function renderLiveStageBar(jobs = [], pipeline = []) {
   const stageBar = $('#live-stage-bar');
   if (!stageBar) return;
@@ -478,6 +486,7 @@ function renderIdeas(ideas) {
     </article>`).join('');
 }
 
+// ===== ROOM 4 · LIBRARY & PUBLISH · analytics, learning, retention =====
 function renderAnalytics(analytics, learning = {}) {
   $('#analytics-total').textContent = analytics.totalVideos || 0;
   $('#analytics-score').textContent = analytics.averagePerformanceScore ? `${analytics.averagePerformanceScore}/100` : '—';
@@ -626,6 +635,7 @@ function renderActivation(activation = {}) {
   }
 }
 
+// ===== ROOM 1 · CREATE FROM SCRATCH · autopilot and channel settings =====
 function renderOperator(strategy, runs, system) {
   const form = $('#strategy-form');
   const mapping = strategy ? {
@@ -761,19 +771,43 @@ $('#profile-form [name="videoProvider"]')?.addEventListener('change', event => {
   renderProviderGuidance(ui.state?.system?.videoProviders || [], event.currentTarget.value);
 });
 
+// ===== ROOMS · which screens belong to which room =====
+// A room is what the person wants to make. The engines behind the rooms live in utils/ and agents/.
+const ROOMS = {
+  home: [['overview', 'Home']],
+  create: [['operator', 'Idea finder']],
+  clip: [['campaign', 'Campaign clips']],
+  templates: [['templates', 'Templates']],
+  library: [['pipeline', 'Review'], ['calendar', 'Calendar & ideas'], ['analytics', 'Analytics']],
+  readiness: [['readiness', 'Production readiness']],
+  settings: [['settings', 'Channel setup']]
+};
+const roomOfView = view => Object.keys(ROOMS).find(room => ROOMS[room].some(([id]) => id === view)) || 'home';
+
+function renderRoomTabs(room, view) {
+  const tabs = $('#room-tabs');
+  if (!tabs) return;
+  const screens = ROOMS[room];
+  tabs.classList.toggle('hidden', screens.length < 2);
+  tabs.innerHTML = screens.length < 2 ? '' : screens.map(([id, label]) =>
+    `<button type="button" role="tab" class="room-tab${id === view ? ' active' : ''}" aria-selected="${id === view}" data-view="${id}">${escapeHTML(label)}</button>`
+  ).join('');
+}
+
 function switchView(view) {
   ui.currentView = view;
   const viewMeta = {
-    overview: ['OPERATOR OVERVIEW', 'Know what happens next.'],
-    operator: ['AUTONOMOUS OPERATOR', 'Give Lumen the strategy.'],
-    pipeline: ['CONTENT OPERATIONS', 'From idea to published.'],
-    campaign: ['CAMPAIGN CLIPS', 'Build a campaign-ready video.'],
-    calendar: ['EDITORIAL PLANNING', 'Plan before you generate.'],
-    analytics: ['PERFORMANCE', 'Turn results into the next move.'],
+    overview: ['STUDIO HOME', 'Know what happens next.'],
+    operator: ['CREATE FROM SCRATCH', 'Give Lumen the strategy.'],
+    campaign: ['CLIP TO SHORTS', 'Build a campaign-ready video.'],
+    templates: ['TEMPLATE MAKER', 'Repeatable formats, coming soon.'],
+    pipeline: ['LIBRARY & PUBLISH', 'From idea to published.'],
+    calendar: ['LIBRARY & PUBLISH', 'Plan before you generate.'],
+    analytics: ['LIBRARY & PUBLISH', 'Turn results into the next move.'],
     readiness: ['PRODUCTION READINESS', 'Verify before autonomy runs.'],
     settings: ['CHANNEL GUARDRAILS', 'Make every agent sound like you.']
   };
-  const titles = { overview: 'Overview', pipeline: 'Content pipeline', campaign: 'Campaign Clip Builder', calendar: 'Calendar & ideas', operator: 'Niche & ideas', readiness: 'Pipeline health', analytics: 'Analytics', settings: 'Channel setup' };
+  const titles = { overview: 'Overview', pipeline: 'Content pipeline', campaign: 'Campaign Clip Builder', templates: 'Template Maker', calendar: 'Calendar & ideas', operator: 'Niche & ideas', readiness: 'Pipeline health', analytics: 'Analytics', settings: 'Channel setup' };
   const [eyebrowText, titleText] = viewMeta[view] || viewMeta.overview;
   const eyebrow = $('#view-eyebrow');
   const title = $('#view-title');
@@ -782,7 +816,10 @@ function switchView(view) {
   const workspaceTitle = $('#workspace-view-title');
   if (workspaceTitle) workspaceTitle.textContent = view === 'overview' ? ui.overviewStatus : titles[view] || 'Overview';
   if (ui.state) renderLiveStageBar(ui.state.jobs || [], ui.state.pipeline || []);
-  $$('.nav-item').forEach(item => item.classList.toggle('active', item.dataset.view === view));
+  const room = roomOfView(view);
+  document.body.dataset.room = room;
+  $$('.nav-item').forEach(item => item.classList.toggle('active', item.dataset.room === room));
+  renderRoomTabs(room, view);
   $$('.view').forEach(item => item.classList.toggle('active', item.id === `${view}-view`));
   location.hash = view;
 }
@@ -793,6 +830,7 @@ function selectOptions(options, selected) {
   ).join('');
 }
 
+// ===== ROOM 4 · LIBRARY & PUBLISH · review dialog (sources, scenes, preview) =====
 function renderSourceEditor(source = {}, disabled = false) {
   return `<article class="provenance-item" data-provenance-source data-id="${escapeHTML(source.id || '')}" data-published-at="${escapeHTML(source.publishedAt || '')}" data-accessed-at="${escapeHTML(source.accessedAt || '')}">
     <div class="provenance-item-heading"><strong>Research source</strong><button type="button" class="text-button danger-text" data-remove-provenance ${disabled ? 'disabled' : ''}>Remove</button></div>
@@ -915,6 +953,7 @@ function renderSceneEditor(item, canReview = true) {
   </section>`;
 }
 
+// ===== ROOM 2 · CLIP TO SHORTS · Shorts from a finished video =====
 function renderShortsStudio(item) {
   if (!item.assets?.finalVideo?.path || item.assets.finalVideo.simulated) return '';
   const clips = item.shorts || [];
@@ -956,6 +995,7 @@ function renderShortsStudio(item) {
 }
 
 
+// ===== ROOM 4 · LIBRARY & PUBLISH · preview player and content actions =====
 function setupPreviewPlayer() {
   const player = $('#production-preview-player');
   if (!player) return;
@@ -1813,6 +1853,7 @@ document.addEventListener('change', event => {
   }
 });
 
+// ===== ROOM 1 · CREATE FROM SCRATCH · create-video wizard and idea finder =====
 async function loadMusicTracks() {
   const select = $('#music-track-select');
   const help = $('#music-track-help');
@@ -2089,10 +2130,12 @@ document.querySelectorAll('[data-template]').forEach(button => {
     $('#generate-dialog').showModal();
   });
 });
+// ===== ROOM 4 · LIBRARY & PUBLISH · ideas and pipeline filter =====
 $('#add-idea-button').addEventListener('click', () => $('#idea-dialog').showModal());
 $('#refresh-button')?.addEventListener('click', () => refreshDashboard());
 $('#pipeline-filter').addEventListener('change', () => renderPipeline(ui.state?.pipeline || []));
 
+// ===== ROOM 2 · CLIP TO SHORTS · campaign upload, highlights, compliance, export =====
 $('#campaign-upload-form')?.addEventListener('submit', async event => {
   event.preventDefault();
   const file = $('#campaign-source-file').files[0];
@@ -2290,6 +2333,7 @@ $('#campaign-export-button')?.addEventListener('click', async event => {
   finally { button.disabled = false; button.textContent = 'Export package'; }
 });
 
+// ===== STUDIO TOOLS · readiness, automation, settings, config =====
 $('#run-readiness-button').addEventListener('click', async event => {
   const button = event.currentTarget;
   button.disabled = true;
@@ -2544,6 +2588,6 @@ $('#api-key-button').addEventListener('click', () => {
 });
 
 const initialView = location.hash.slice(1);
-if (['overview', 'operator', 'pipeline', 'campaign', 'calendar', 'analytics', 'readiness', 'settings'].includes(initialView)) switchView(initialView);
+if (Object.values(ROOMS).flat().some(([id]) => id === initialView)) switchView(initialView);
 refreshDashboard();
 setInterval(() => refreshDashboard(true), 8000);

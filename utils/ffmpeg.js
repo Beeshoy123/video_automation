@@ -1,3 +1,4 @@
+// ENGINE: FFmpeg & Cut · used by: Create from Scratch, Clip to Shorts, Library & Publish
 const { execFile } = require('child_process');
 const fsSync = require('fs');
 const { promisify } = require('util');

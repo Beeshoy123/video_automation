@@ -1,3 +1,4 @@
+// ENGINE: Script & SEO · used by: Create from Scratch
 const { Logger } = require('./logger');
 
 class AutonomousChannelOperator {

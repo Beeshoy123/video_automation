@@ -1,3 +1,4 @@
+// ENGINE: Media & Voice · used by: Create from Scratch, Template Maker (planned)
 class VoiceProviderRegistry {
   static definitions = [
     { id: 'elevenlabs', label: 'ElevenLabs', modelEnv: 'ELEVENLABS_TTS_MODEL', defaultModel: 'eleven_v3', defaultVoice: null, timeoutMs: 120000, retries: 1, supportsVoiceCatalog: true },

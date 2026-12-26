@@ -1,3 +1,4 @@
+// ENGINE: FFmpeg & Cut · used by: Create from Scratch, Clip to Shorts, Library & Publish
 const fs = require('fs').promises;
 const path = require('path');
 const { runFFmpeg } = require('./ffmpeg');

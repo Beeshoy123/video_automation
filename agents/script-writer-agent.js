@@ -1,3 +1,4 @@
+// ENGINE: Script & SEO · used by: Create from Scratch
 const { Logger } = require('../utils/logger');
 const { AITextService } = require('../utils/ai-text-service');
 

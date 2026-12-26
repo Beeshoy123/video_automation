@@ -721,7 +721,7 @@ label:has(input:disabled) > span { color: var(--muted); }
    Home hero, room cards, template rail, operator and campaign panels.
    These rules were dropped by an earlier merge and are taken from that history.
    Kept above "Responsive" so the small-screen rules below still win. */
-:root { --accent-bright: #f2b968; --radius-md: 11px; }
+:root { --accent: #d99a4e; --accent-bright: #f2b968; --panel-soft: var(--surface-2); --radius-md: 11px; --space-3: 12px; --space-4: 16px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .studio-capabilities i, .launcher-icon { font-family: "Segoe UI Symbol", "Segoe UI", sans-serif; font-weight: 400; }
 .live-stage-bar { display: grid; gap: 7px; color: #657386; font-size: 9px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
@@ -1122,7 +1122,7 @@ label:has(input:disabled) > span { color: var(--muted); }
   .launcher-preview { min-height: 88px; padding: 7px 4px; }
   .launcher-icon { width: 42px; height: 42px; font-size: 22px; }
   .launcher-preview .engine-badge { max-width: 72px; white-space: normal; text-align: center; line-height: 1.15; font-size: 8px !important; }
-  .launcher-card .button { grid-column: 2; justify-self: start; margin-top: var(--space-1); }
+  .launcher-card .launcher-actions { grid-column: 1 / -1; }
   .rail-heading { align-items: flex-start; flex-direction: column; gap: 8px; }
   .template-track { grid-template-columns: 1fr; }
   .template-card { grid-template-columns: 105px minmax(0, 1fr); min-height: 142px; gap: 5px 11px; padding: 10px; }
@@ -1141,6 +1141,34 @@ label:has(input:disabled) > span { color: var(--muted); }
   .ready-state-heading { flex-direction: column-reverse; }
   .ready-state-actions { flex-direction: column; }
   .ready-state-actions .button { width: 100%; }
+}
+
+/* ============ Rooms ============
+   One colour per room, used by the sidebar, the room tabs and the page label. */
+[data-room="home"], [data-room="readiness"], [data-room="settings"], [data-room="create"] { --room: var(--purple-bright); }
+[data-room="clip"] { --room: var(--green); }
+[data-room="templates"] { --room: var(--amber); }
+[data-room="library"] { --room: var(--blue); }
+.nav-item[data-room] svg { color: var(--room, var(--purple-bright)); }
+.nav-item.active[data-room] svg { color: var(--room, var(--purple-bright)); }
+.nav-item.active[data-room]::before { background: var(--room, var(--purple-bright)); box-shadow: 0 0 12px var(--room, var(--purple-bright)); }
+body[data-room] #view-eyebrow { color: var(--room, var(--purple-bright)); }
+.room-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.room-tabs.hidden { display: none; }
+.room-tab { border: 1px solid var(--line); background: var(--surface-1); color: var(--text-2); border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.room-tab.active { border-color: var(--room, var(--purple-bright)); color: var(--text); }
+.launcher-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.launcher-preview .engine-badge { white-space: normal; text-align: center; }
+.launcher-clip { border-color: rgba(61, 220, 151, .32); }
+.launcher-clip .launcher-icon { background: var(--green-soft); color: var(--green); }
+.launcher-templates { border-color: rgba(255, 194, 71, .32); }
+.launcher-templates .launcher-icon { background: var(--amber-soft); color: var(--amber); }
+.launcher-library { border-color: rgba(110, 168, 255, .32); }
+.planned-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; list-style: none; padding: 0; }
+.planned-list li { border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); padding: 12px; color: var(--text-2); }
+@media (max-width: 700px) {
+  .overview-launcher .launcher-grid { grid-template-columns: minmax(0, 1fr); }
+  .setup-banner { flex-direction: column; align-items: flex-start; }
 }
 
 /* ============ Responsive ============ */
@@ -1208,7 +1236,7 @@ label:has(input:disabled) > span { color: var(--muted); }
   .launcher-preview { min-height: 88px; padding: 7px 4px; }
   .launcher-icon { width: 42px; height: 42px; font-size: 22px; }
   .launcher-preview .engine-badge { max-width: 72px; white-space: normal; text-align: center; line-height: 1.15; font-size: 8px !important; }
-  .launcher-card .button { grid-column: 2; justify-self: start; margin-top: var(--space-1); }
+  .launcher-card .launcher-actions { grid-column: 1 / -1; }
   .rail-heading { align-items: flex-start; flex-direction: column; gap: 8px; }
   .template-track { grid-template-columns: 1fr; }
   .template-card { grid-template-columns: 105px minmax(0, 1fr); min-height: 142px; gap: 5px 11px; padding: 10px; }

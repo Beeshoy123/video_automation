@@ -1,3 +1,4 @@
+// ENGINE: YouTube & Data · used by: Library & Publish
 const crypto = require('crypto');
 const { Logger } = require('./logger');
 

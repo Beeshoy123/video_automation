@@ -1,3 +1,4 @@
+// ENGINE: Media & Voice · used by: Create from Scratch, Template Maker (planned)
 const OpenAI = require('openai');
 const Replicate = require('replicate');
 const { createReadStream } = require('fs');

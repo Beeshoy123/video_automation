@@ -1,3 +1,4 @@
+// ENGINE: Media & Voice · used by: Create from Scratch, Template Maker (planned)
 const fs = require('fs').promises;
 const path = require('path');
 const { VideoProviderRegistry, DEFAULT_PROVIDER_ORDER, safeModelError } = require('./video-providers');

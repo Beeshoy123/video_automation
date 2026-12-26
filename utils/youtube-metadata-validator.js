@@ -1,3 +1,4 @@
+// ENGINE: YouTube & Data · used by: Library & Publish
 const MAX_TITLE_LENGTH = 100;
 const MAX_DESCRIPTION_LENGTH = 5000;
 const MAX_TAGS_LENGTH = 450;

@@ -1,3 +1,4 @@
+// ENGINE: Shared plumbing · used by: all rooms
 const crypto = require('crypto');
 const { version } = require('../package.json');
 
