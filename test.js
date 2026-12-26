@@ -771,7 +771,8 @@ class SystemTest {
         };
         return savedRun;
       },
-      getLatestReadinessRun: async () => savedRun
+      getLatestReadinessRun: async () => savedRun,
+      getPipelineOverview: async () => []
     };
     const passingProbe = label => async () => ({ message: `${label} verified` });
     const service = new ProductionReadinessService(db, { credentials: {} }, {
@@ -786,7 +787,7 @@ class SystemTest {
       }
     });
     const passed = await service.run({ includePaidMedia: true });
-    if (passed.status !== 'passed' || passed.checks.length !== 7 || !savedRun) {
+    if (passed.status !== 'passed' || passed.checks.length !== 8 || !savedRun) {
       throw new Error('A successful readiness run was not persisted correctly');
     }
     await service.assertReady('Test automation');
@@ -835,7 +836,7 @@ class SystemTest {
       await persistenceDb.initialize();
       await persistenceDb.saveReadinessRun(passed);
       const persisted = await persistenceDb.getLatestReadinessRun();
-      if (persisted?.id !== passed.id || persisted.checks.length !== 7 || persisted.summary.passed !== 7) {
+      if (persisted?.id !== passed.id || persisted.checks.length !== 8 || persisted.summary.passed !== 8) {
         throw new Error('Readiness evidence did not round-trip through SQLite');
       }
     } finally {
@@ -1073,7 +1074,9 @@ class SystemTest {
         },
         isUsableAudioFile: async filePath => Boolean(filePath && await fs.stat(filePath).then(stat => stat.size > 0).catch(() => false)),
         renderMediaTimeline: async (_segments, outputPath) => { await fs.writeFile(outputPath, Buffer.from('rebuilt visual timeline')); return outputPath; },
-        addAudioToVideo: async (videoPath, _audioPath, outputPath) => { await fs.copyFile(videoPath, outputPath); return outputPath; }
+        addAudioToVideo: async (videoPath, _audioPath, outputPath) => { await fs.copyFile(videoPath, outputPath); return outputPath; },
+        burnCaptionsIntoVideo: async videoPath => videoPath,
+        validateVideoFile: async () => ({ valid: true })
       };
       const service = new SceneRepairService(db, fakeGenerator, { dataRoot: directory, logger: this.logger });
       service.rebuildNarration = async () => originalAudioPath;

@@ -3,10 +3,13 @@ const path = require('path');
 const fs = require('fs').promises;
 const { LocalFfmpegCampaignProvider } = require('./campaign-media-provider');
 
+// Saved paths always use "/" so a config written on Windows also works elsewhere.
+const toPosix = value => String(value || '').replaceAll('\\', '/');
+
 const DEFAULT_CAMPAIGN = {
   id: 'new-campaign',
   name: 'New campaign',
-  approvedFolder: path.join('data', 'campaigns', 'new-campaign', 'approved-footage'),
+  approvedFolder: 'data/campaigns/new-campaign/approved-footage',
   allowedExtensions: ['.mp4', '.mov', '.mxf', '.m4v'],
   requiredPhrases: []
 };
@@ -32,7 +35,7 @@ class CampaignIntakeService {
     const campaign = {
       id,
       name: name.slice(0, 120),
-      approvedFolder: path.join('data', 'campaigns', id, 'approved-footage'),
+      approvedFolder: `data/campaigns/${id}/approved-footage`,
       allowedExtensions: ['.mp4', '.mov', '.mxf', '.m4v'],
       requiredPhrases: Array.isArray(input.requiredPhrases) ? input.requiredPhrases.map(value => String(value).trim()).filter(Boolean).slice(0, 20) : [],
       captionPhrase: String(input.captionPhrase || '').trim().slice(0, 500),
@@ -66,7 +69,8 @@ class CampaignIntakeService {
     const campaign = this.requireCampaign(campaignId, config);
     try {
       const manifest = JSON.parse(await fs.readFile(this.manifestPath(campaignId), 'utf8'));
-      return { campaign: this.describe(campaignId, campaign), assets: manifest.assets || [] };
+      const assets = (manifest.assets || []).map(asset => ({ ...asset, path: toPosix(asset.path), sourceFolder: toPosix(asset.sourceFolder) }));
+      return { campaign: this.describe(campaignId, campaign), assets };
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
       return { campaign: this.describe(campaignId, campaign), assets: [] };
@@ -77,7 +81,7 @@ class CampaignIntakeService {
     const config = await this.readConfig();
     const campaign = this.requireCampaign(campaignId, config);
     const filename = this.safeFilename(input.filename);
-    if (String(input.sourceFolder || '').trim() !== campaign.approvedFolder) {
+    if (toPosix(String(input.sourceFolder || '').trim()) !== campaign.approvedFolder) {
       const error = new Error('Source file is outside the approved campaign folder');
       error.status = 400;
       throw error;
@@ -107,7 +111,7 @@ class CampaignIntakeService {
       campaignId,
       filename,
       storedName,
-      path: path.relative(this.rootDir, filePath),
+      path: toPosix(path.relative(this.rootDir, filePath)),
       sourceFolder: campaign.approvedFolder,
       mimeType: input.contentType || 'application/octet-stream',
       sizeBytes: input.buffer.length,
@@ -151,7 +155,7 @@ class CampaignIntakeService {
     const storedName = `official-logo${path.extname(filename).toLowerCase()}`;
     const logoPath = path.resolve(folder, storedName);
     await fs.writeFile(logoPath, input.buffer);
-    campaign.logoPath = path.relative(this.rootDir, logoPath);
+    campaign.logoPath = toPosix(path.relative(this.rootDir, logoPath));
     await this.writeConfig(config);
     return { campaign: this.describe(campaign.id, campaign), logoPath: campaign.logoPath };
   }
@@ -183,7 +187,7 @@ class CampaignIntakeService {
     await this.mediaProvider.render(this.buildRenderArgs({ sourcePath, logoPath, outputPath, startSeconds, duration, captionsPath, requiredPhrases: campaign.requiredPhrases }));
     const outputMetadata = await this.mediaProvider.probe(outputPath);
     if (!outputMetadata.audio || outputMetadata.duration < 10) throw new Error('Rendered campaign clip failed MP4 audio or duration validation');
-    const result = { campaignId, assetId: asset.id, sourcePath: asset.path, logoPath: campaign.logoPath, outputPath: path.relative(this.rootDir, outputPath), captionsPath: path.relative(this.rootDir, captionsPath), startSeconds, duration, format: '9:16', originalAudioOnly: true, addedMusic: false, provider: this.mediaProvider.describe(), requiredPhrases: campaign.requiredPhrases, captionText, subtitleText, captionValidation: caption.validation, createdAt: new Date().toISOString() };
+    const result = { campaignId, assetId: asset.id, sourcePath: asset.path, logoPath: campaign.logoPath, outputPath: toPosix(path.relative(this.rootDir, outputPath)), captionsPath: toPosix(path.relative(this.rootDir, captionsPath)), startSeconds, duration, format: '9:16', originalAudioOnly: true, addedMusic: false, provider: this.mediaProvider.describe(), requiredPhrases: campaign.requiredPhrases, captionText, subtitleText, captionValidation: caption.validation, createdAt: new Date().toISOString() };
     await fs.writeFile(`${outputPath}.json`, JSON.stringify(result, null, 2));
     return result;
   }
@@ -308,7 +312,7 @@ class CampaignIntakeService {
     for (const platform of ['tiktok', 'instagram-reels', 'youtube-shorts']) {
       const target = path.join(outputDir, `${platform}.mp4`);
       await fs.copyFile(sourcePath, target);
-      platformFiles[platform] = path.relative(this.rootDir, target);
+      platformFiles[platform] = toPosix(path.relative(this.rootDir, target));
     }
     const captionPath = path.join(outputDir, 'caption.txt');
     await fs.writeFile(captionPath, clip.captionText, 'utf8');
@@ -316,7 +320,7 @@ class CampaignIntakeService {
     await fs.copyFile(path.resolve(this.rootDir, clip.captionsPath), captionsPath);
     const provenancePath = path.join(outputDir, 'provenance.json');
     await fs.writeFile(provenancePath, JSON.stringify({ source: clip.sourcePath, sourceAssetId: clip.assetId, sourceFolder: campaign.approvedFolder, logo: clip.logoPath, generatedClip: clip.outputPath, captions: clip.captionsPath, provider: clip.provider || null }, null, 2));
-    return { campaignId, packageId: path.basename(outputDir), passed: true, files: { ...platformFiles, caption: path.relative(this.rootDir, captionPath), captions: path.relative(this.rootDir, captionsPath), complianceReport: path.relative(this.rootDir, reportPath), provenance: path.relative(this.rootDir, provenancePath) }, report };
+    return { campaignId, packageId: path.basename(outputDir), passed: true, files: { ...platformFiles, caption: toPosix(path.relative(this.rootDir, captionPath)), captions: toPosix(path.relative(this.rootDir, captionsPath)), complianceReport: toPosix(path.relative(this.rootDir, reportPath)), provenance: toPosix(path.relative(this.rootDir, provenancePath)) }, report };
   }
 
   async reviewPackage(campaignId, input = {}) {
@@ -328,12 +332,15 @@ class CampaignIntakeService {
   }
 
   async readClipManifest(campaignId, outputPath) {
-    const relative = String(outputPath || '').replaceAll('\\', '/');
+    const relative = toPosix(outputPath);
     const campaignRoot = path.resolve(this.rootDir, 'data', 'campaigns', campaignId, 'clips');
     const resolved = path.resolve(this.rootDir, relative);
     if (!resolved.startsWith(`${campaignRoot}${path.sep}`) || path.extname(resolved).toLowerCase() !== '.mp4') throw this.invalid('Rendered clip path is not allowed');
     const manifest = JSON.parse(await fs.readFile(`${resolved}.json`, 'utf8'));
     await fs.access(resolved);
+    for (const key of ['outputPath', 'sourcePath', 'logoPath', 'captionsPath']) {
+      if (manifest[key]) manifest[key] = toPosix(manifest[key]);
+    }
     return manifest;
   }
 
@@ -383,24 +390,32 @@ class CampaignIntakeService {
     try { await fs.access(filePath); return true; } catch (_error) { return false; }
   }
 
-  buildProposals(duration, sceneChanges, audioPeak) {
+  // Suggests non-overlapping 10-30 second windows across the whole video.
+  buildProposals(duration, sceneChanges, audioPeak, limit = 20) {
     if (duration < 10) return [];
-    const anchors = [0, ...sceneChanges].filter((value, index, values) => value >= 0 && value < duration && values.indexOf(value) === index);
-    const proposals = anchors.map((start, index) => {
+    const anchors = [...new Set([0, ...sceneChanges])].filter(value => value >= 0 && value < duration).sort((a, b) => a - b);
+    const windows = [];
+    anchors.forEach((anchor, index) => {
+      // A cut close to the end is pulled back so its window still lasts 10 seconds.
+      const start = Math.min(anchor, duration - 10);
+      const previous = windows[windows.length - 1];
+      if (previous && start < previous.end) return;
       const nextCut = anchors[index + 1] || duration;
-      const available = Math.max(0, nextCut - start);
-      const length = Math.min(30, Math.max(10, available));
-      const boundedStart = Math.min(start, Math.max(0, duration - 10));
-      return {
-        id: `highlight_${index + 1}`,
-        startSeconds: Number(boundedStart.toFixed(3)),
-        duration: Number(Math.min(length, duration - boundedStart).toFixed(3)),
-        signals: { sceneChange: index > 0, highAction: index > 0 || Boolean(audioPeak?.high), audioPeak: audioPeak || null },
-        rationale: index > 0 ? 'Scene change anchor with a 10–30 second edit window.' : 'Opening action window; review for satisfying weapon or killstreak moment.',
-        eligible: duration - boundedStart >= 10 && duration - boundedStart <= 30
-      };
-    }).filter(proposal => proposal.eligible);
-    return proposals.slice(0, 20);
+      const length = Math.min(30, Math.max(10, nextCut - start), duration - start);
+      windows.push({ start, length, end: start + length, fromCut: anchor > 0 });
+    });
+    // When there are more windows than the limit, keep an even spread instead of only the first ones.
+    const selected = windows.length <= limit
+      ? windows
+      : Array.from({ length: limit }, (_, index) => windows[Math.floor(index * windows.length / limit)]);
+    return selected.map((window, index) => ({
+      id: `highlight_${index + 1}`,
+      startSeconds: Number(window.start.toFixed(3)),
+      duration: Number(window.length.toFixed(3)),
+      signals: { sceneChange: window.fromCut, highAction: window.fromCut || Boolean(audioPeak?.high), audioPeak: audioPeak || null },
+      rationale: window.fromCut ? 'Scene change anchor with a 10–30 second edit window.' : 'Opening action window; review for satisfying weapon or killstreak moment.',
+      eligible: true
+    }));
   }
 
   analysisPath(campaignId, assetId) {
@@ -428,7 +443,12 @@ class CampaignIntakeService {
   async readConfig() {
     try {
       const config = JSON.parse(await fs.readFile(this.configPath, 'utf8'));
-      return { activeCampaignId: config.activeCampaignId, campaigns: Array.isArray(config.campaigns) ? config.campaigns : [] };
+      const campaigns = (Array.isArray(config.campaigns) ? config.campaigns : []).map(campaign => ({
+        ...campaign,
+        approvedFolder: toPosix(campaign.approvedFolder),
+        ...(campaign.logoPath ? { logoPath: toPosix(campaign.logoPath) } : {})
+      }));
+      return { activeCampaignId: config.activeCampaignId, campaigns };
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
       const config = { activeCampaignId: DEFAULT_CAMPAIGN.id, campaigns: [DEFAULT_CAMPAIGN] };

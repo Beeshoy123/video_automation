@@ -19,7 +19,6 @@ function registerOperatorRoutes(context) {
     telemetry,
     isInitialized,
     setupRequired,
-    logger,
     operator,
     autonomous,
     scenes,
@@ -36,7 +35,9 @@ function registerOperatorRoutes(context) {
     startGenerationJob,
     resumeGenerationJob,
     startCampaignRenderJob,
-    readOnlyState
+    buildConfig,
+    migrateConfig,
+    SETTING_KEYS
   } = context;
 
   const protect = requireAPIKey();
@@ -681,8 +682,8 @@ function registerOperatorRoutes(context) {
       if (bundle.review_status === 'approved' || bundle.schedule) {
         return res.status(409).json({ error: 'Provenance is locked after content is approved or scheduled' });
       }
-      if (!provenance) provenance = new (require('../utils/provenance-service'))(db);
-      await provenance.review(bundle.id, req.body || {});
+      const reviewer = provenance || new (require('../utils/provenance-service').ProvenanceService)(db);
+      await reviewer.review(bundle.id, req.body || {});
       const updated = await db.getProductionBundle(bundle.id);
       const profile = await db.getChannelProfile() || {};
       const quality = await operator.runQualityChecks({
@@ -839,9 +840,13 @@ function registerOperatorRoutes(context) {
   });
 
   app.get('/api/config/export', protect, async (_req, res) => {
-    const profile = await db.getChannelProfile() || {};
-    const settings = await db.getAllSettings();
-    res.json(buildConfig(profile, settings));
+    try {
+      const profile = await db.getChannelProfile() || {};
+      const settings = await db.getAllSettings();
+      return res.json(buildConfig(profile, settings));
+    } catch (error) {
+      return res.status(500).json({ success: false, error: error.message });
+    }
   });
 
   app.post('/api/config/import', protect, async (req, res) => {

@@ -40,7 +40,7 @@ class LocalFfmpegCampaignProvider extends CampaignMediaProvider {
 
   async detectSceneChanges(filePath) {
     try {
-      const { stderr } = await this.execFile(this.ffmpegPath, ['-hide_banner', '-i', filePath, '-filter:v', "select='gt(scene,0.35)',showinfo", '-f', 'null', '-'], { maxBuffer: 4 * 1024 * 1024 });
+      const { stderr } = await this.execFile(this.ffmpegPath, ['-hide_banner', '-nostats', '-i', filePath, '-filter:v', "select='gt(scene,0.35)',showinfo", '-f', 'null', '-'], { maxBuffer: 4 * 1024 * 1024 });
       return [...stderr.matchAll(/pts_time:([0-9.]+)/g)].map(match => Number(match[1])).filter(Number.isFinite);
     } catch (_error) { return []; }
   }

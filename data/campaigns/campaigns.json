@@ -4,7 +4,7 @@
     {
       "id": "new-campaign",
       "name": "New campaign",
-      "approvedFolder": "data\\campaigns\\new-campaign\\approved-footage",
+      "approvedFolder": "data/campaigns/new-campaign/approved-footage",
       "allowedExtensions": [
         ".mp4",
         ".mov",

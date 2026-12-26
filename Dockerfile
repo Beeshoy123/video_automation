@@ -1,7 +1,8 @@
 FROM node:20-bookworm-slim
 
 ENV NODE_ENV=production \
-    PORT=3456
+    PORT=3456 \
+    HOST=0.0.0.0
 
 WORKDIR /app
 
