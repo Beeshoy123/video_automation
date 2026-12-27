@@ -29,6 +29,7 @@
   const VIEW_META = {
     overview: ['STUDIO HOME', 'Know what happens next.', 'Home'],
     operator: ['CREATE FROM SCRATCH', 'Give Lumen the strategy.', 'Idea finder'],
+    clip: ['CLIP TO SHORTS', 'Turn a long video into Shorts.', 'Quick clip'],
     campaign: ['CLIP TO SHORTS', 'Build a campaign-ready video.', 'Campaign clips'],
     templates: ['TEMPLATE MAKER', 'Repeatable formats, coming soon.', 'Template Maker'],
     pipeline: ['LIBRARY & PUBLISH', 'From idea to published.', 'Review'],

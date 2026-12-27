@@ -80,6 +80,51 @@ async function getMediaDuration(filePath) {
   throw new Error(`Could not determine media duration for ${filePath}`);
 }
 
+// Reads duration, size and streams from FFmpeg's own output, so it also works where
+// ffprobe is missing (the bundled ffmpeg-static does not include it).
+function parseMediaInfo(text) {
+  const lines = String(text || '').split(/\r?\n/);
+  const clock = match => (match ? Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]) : 0);
+  const duration = clock(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(text));
+  const videoIndex = lines.findIndex(line => /Stream #.*: Video:/.test(line) && !/attached pic/.test(line));
+  const audio = lines.some(line => /Stream #.*: Audio:/.test(line));
+  if (videoIndex < 0) return { duration, audio, video: false, width: 0, height: 0 };
+
+  const videoLine = lines[videoIndex];
+  const size = /,\s(\d{2,5})x(\d{2,5})(?=[,\s[]|$)/.exec(videoLine);
+  const sar = /SAR (\d+):(\d+)/.exec(videoLine);
+  let width = Number(size?.[1] || 0);
+  let height = Number(size?.[2] || 0);
+  if (sar && Number(sar[1]) && Number(sar[2])) width = Math.round(width * Number(sar[1]) / Number(sar[2]));
+  // Phone videos are often stored sideways with a rotation flag that FFmpeg applies.
+  const rest = lines.slice(videoIndex + 1);
+  const next = rest.findIndex(line => /Stream #/.test(line));
+  const details = rest.slice(0, next < 0 ? rest.length : next).join('\n');
+  const rotation = Number((/rotation of (-?[\d.]+) degrees/.exec(details) || /rotate\s*:\s*(-?\d+)/.exec(details))?.[1] || 0);
+  if (Math.abs(Math.round(rotation)) % 180 === 90) [width, height] = [height, width];
+  return { duration, audio, video: width > 0 && height > 0, width, height };
+}
+
+async function probeMedia(filePath, ffmpegPath = getFFmpegPath()) {
+  const report = async args => {
+    try {
+      const { stderr } = await execFileAsync(ffmpegPath, args, { maxBuffer: 8 * 1024 * 1024 });
+      return stderr;
+    } catch (error) {
+      if (error.code === 'ENOENT') throw new Error(ffmpegInstallHint());
+      return String(error.stderr || '');
+    }
+  };
+  const info = parseMediaInfo(await report(['-hide_banner', '-i', filePath]));
+  if (info.video && !info.duration) {
+    // Browser recordings (WebM) often store no duration: read through the file to find it.
+    const stderr = await report(['-hide_banner', '-i', filePath, '-map', '0:v:0', '-c', 'copy', '-f', 'null', '-']);
+    const last = [...stderr.matchAll(/time=(\d+):(\d+):(\d+(?:\.\d+)?)/g)].at(-1);
+    if (last) info.duration = Number(last[1]) * 3600 + Number(last[2]) * 60 + Number(last[3]);
+  }
+  return info;
+}
+
 function ffmpegInstallHint() {
   const hints = {
     win32: 'winget install Gyan.FFmpeg (then restart your terminal)',
@@ -91,4 +136,4 @@ function ffmpegInstallHint() {
   return `FFmpeg not found. Install it with: ${platformHint} — or run "npm install" again to fetch the bundled ffmpeg-static binary, or set FFMPEG_PATH to your ffmpeg executable.`;
 }
 
-module.exports = { getFFmpegPath, getFFprobePath, getMediaDuration, checkFFmpeg, runFFmpeg, ffmpegInstallHint };
+module.exports = { getFFmpegPath, getFFprobePath, getMediaDuration, checkFFmpeg, runFFmpeg, ffmpegInstallHint, parseMediaInfo, probeMedia };

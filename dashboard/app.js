@@ -776,7 +776,7 @@ $('#profile-form [name="videoProvider"]')?.addEventListener('change', event => {
 const ROOMS = {
   home: [['overview', 'Home']],
   create: [['operator', 'Idea finder']],
-  clip: [['campaign', 'Campaign clips']],
+  clip: [['clip', 'Quick clip'], ['campaign', 'Campaign clips']],
   templates: [['templates', 'Templates']],
   library: [['pipeline', 'Review'], ['calendar', 'Calendar & ideas'], ['analytics', 'Analytics']],
   readiness: [['readiness', 'Production readiness']],
@@ -799,6 +799,7 @@ function switchView(view) {
   const viewMeta = {
     overview: ['STUDIO HOME', 'Know what happens next.'],
     operator: ['CREATE FROM SCRATCH', 'Give Lumen the strategy.'],
+    clip: ['CLIP TO SHORTS', 'Turn a long video into Shorts.'],
     campaign: ['CLIP TO SHORTS', 'Build a campaign-ready video.'],
     templates: ['TEMPLATE MAKER', 'Repeatable formats, coming soon.'],
     pipeline: ['LIBRARY & PUBLISH', 'From idea to published.'],
@@ -807,7 +808,7 @@ function switchView(view) {
     readiness: ['PRODUCTION READINESS', 'Verify before autonomy runs.'],
     settings: ['CHANNEL GUARDRAILS', 'Make every agent sound like you.']
   };
-  const titles = { overview: 'Overview', pipeline: 'Content pipeline', campaign: 'Campaign Clip Builder', templates: 'Template Maker', calendar: 'Calendar & ideas', operator: 'Niche & ideas', readiness: 'Pipeline health', analytics: 'Analytics', settings: 'Channel setup' };
+  const titles = { overview: 'Overview', pipeline: 'Content pipeline', clip: 'Quick clip', campaign: 'Campaign Clip Builder', templates: 'Template Maker', calendar: 'Calendar & ideas', operator: 'Niche & ideas', readiness: 'Pipeline health', analytics: 'Analytics', settings: 'Channel setup' };
   const [eyebrowText, titleText] = viewMeta[view] || viewMeta.overview;
   const eyebrow = $('#view-eyebrow');
   const title = $('#view-title');

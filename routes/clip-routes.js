@@ -1,0 +1,73 @@
+// ===== ROOM 2 · CLIP TO SHORTS · quick clip API =====
+// Engine: FFmpeg & Cut (utils/quick-clip-service.js).
+const crypto = require('crypto');
+const path = require('path');
+const { TaskManager } = require('../utils/task-manager');
+
+function registerClipRoutes({ app, quickClips, requireAPIKey }) {
+  const protect = requireAPIKey();
+  const jobs = new Map();
+  // One render at a time keeps the computer usable.
+  const renders = new TaskManager({ maxConcurrent: 1, maxQueued: 20 });
+  const fail = (res, error) => res.status(error.status || 500).json({ success: false, error: error.message });
+  const handle = action => async (req, res) => {
+    try { await action(req, res); } catch (error) { if (!res.headersSent) fail(res, error); }
+  };
+  const sendMedia = (res, filePath, options = {}) => res.sendFile(path.basename(filePath), { root: path.dirname(filePath), ...options }, error => {
+    if (error && !res.headersSent) res.status(404).json({ error: 'File not found' });
+  });
+
+  app.get('/api/clips/sources', handle(async (_req, res) => res.json({ sources: await quickClips.listSources() })));
+
+  app.put('/api/clips/sources', protect, handle(async (req, res) => {
+    let filename;
+    try { filename = decodeURIComponent(req.get('x-file-name') || ''); } catch (_error) { filename = ''; }
+    try {
+      res.status(201).json({ success: true, source: await quickClips.saveUpload(req, filename) });
+    } catch (error) {
+      req.resume();
+      throw error;
+    }
+  }));
+
+  app.get('/api/clips/sources/:sourceId/video', handle(async (req, res) => sendMedia(res, await quickClips.sourcePath(req.params.sourceId))));
+
+  app.delete('/api/clips/sources/:sourceId', protect, handle(async (req, res) => {
+    await quickClips.deleteSource(req.params.sourceId);
+    res.json({ success: true });
+  }));
+
+  app.post('/api/clips/sources/:sourceId/analyze', protect, handle(async (req, res) => {
+    res.json({ success: true, ...await quickClips.analyze(req.params.sourceId, req.body || {}) });
+  }));
+
+  app.post('/api/clips/sources/:sourceId/render', protect, handle(async (req, res) => {
+    const { sourceId } = req.params;
+    const source = await quickClips.getSource(sourceId);
+    quickClips.cleanSettings(source, req.body || {}); // reject bad settings before queueing
+    const job = { id: `clipjob_${crypto.randomUUID()}`, sourceId, status: 'queued', progress: 0 };
+    const task = renders.submit(job.id, async () => {
+      job.status = 'rendering';
+      return quickClips.render(sourceId, req.body || {}, { onProgress: progress => { job.progress = progress; } });
+    });
+    jobs.set(job.id, job);
+    while (jobs.size > 100) jobs.delete(jobs.keys().next().value);
+    task.then(
+      result => Object.assign(job, { status: 'done', progress: 100, result }),
+      error => Object.assign(job, { status: 'failed', error: error.message })
+    );
+    res.status(202).json({ success: true, job });
+  }));
+
+  app.get('/api/clips/jobs/:jobId', (req, res) => {
+    const job = jobs.get(req.params.jobId);
+    return job ? res.json({ job }) : res.status(404).json({ error: 'Render job not found' });
+  });
+
+  app.get('/api/clips/sources/:sourceId/clips/:file', handle(async (req, res) => {
+    const filePath = quickClips.clipPath(req.params.sourceId, req.params.file);
+    sendMedia(res, filePath, req.query.download ? { headers: { 'Content-Disposition': `attachment; filename="${req.params.file}"` } } : {});
+  }));
+}
+
+module.exports = { registerClipRoutes };

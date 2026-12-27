@@ -34,6 +34,8 @@ const { TaskManager } = require('./utils/task-manager');
 const { VoiceProviderRegistry } = require('./utils/voice-providers');
 const { SETTING_KEYS, migrateConfig, buildConfig } = require('./utils/config-schema');
 const { registerOperatorRoutes } = require('./routes/operator-routes');
+const { registerClipRoutes } = require('./routes/clip-routes');
+const { QuickClipService } = require('./utils/quick-clip-service');
 const musicLibrary = require('./utils/music-library');
 const mediaLibrary = require('./utils/media-library');
 const { version } = require('./package.json');
@@ -53,6 +55,7 @@ class YouTubeAutomationAgent {
       maxQueued: process.env.MAX_QUEUED_JOBS || 100
     });
     this.campaignJobs = new Map();
+    this.quickClips = new QuickClipService(__dirname);
     this.operator = null;
     this.autonomous = null;
     this.activation = null;
@@ -457,6 +460,8 @@ class YouTubeAutomationAgent {
   }
 
   setupOperatorAPI() {
+    registerClipRoutes({ app: this.app, quickClips: this.quickClips, requireAPIKey: () => this.requireAPIKey() });
+
     registerOperatorRoutes({
       app: this.app,
       db: this.db,

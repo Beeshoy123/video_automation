@@ -1,0 +1,100 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const { Readable } = require('node:stream');
+const express = require('express');
+const { QuickClipService, suggestWindows } = require('../utils/quick-clip-service');
+const { buildAss } = require('../utils/clip-captions');
+const { parseMediaInfo, getFFmpegPath } = require('../utils/ffmpeg');
+const geometry = require('../dashboard/clip-geometry');
+const { registerClipRoutes } = require('../routes/clip-routes');
+
+const ffmpeg = fs.existsSync(getFFmpegPath()) ? getFFmpegPath() : 'ffmpeg';
+
+test('9:16 framing fills, fits and pans', () => {
+  const fill = geometry.frame(1280, 720, { layout: 'fill', panX: 100 });
+  assert.equal(fill.height, 1920);
+  assert.equal(fill.cropWidth, 1080);
+  assert.equal(fill.cropX, fill.width - 1080);
+  const fit = geometry.frame(1280, 720, { layout: 'fit' });
+  assert.equal(fit.width, 1080);
+  assert.ok(fit.height < 1920 && fit.padY > 0);
+  assert.equal(fit.canPan, false);
+});
+
+test('loud moments do not overlap and skip silence', () => {
+  const levels = Array(150).fill(0.001);
+  levels.fill(0.5, 40, 60);
+  levels.fill(0.3, 100, 120);
+  const windows = suggestWindows(levels, 75, 10, 5);
+  assert.deepEqual(windows.map(window => window.start), [20, 50]);
+  assert.deepEqual(suggestWindows(Array(150).fill(0), 75, 10, 5), []);
+});
+
+test('captions move to clip time and cannot inject subtitle commands', () => {
+  const ass = buildAss({ startSeconds: 20, duration: 10, captionStyle: 'outline', captions: [{ start: 21, end: 23, text: 'hi {\\pos(0,0)}' }, { start: 40, end: 41, text: 'outside' }] });
+  assert.match(ass, /Dialogue: 0,0:00:01\.00,0:00:03\.00,Caption/);
+  assert.ok(!ass.includes('{\\POS(0,0)}') && !ass.includes('OUTSIDE'));
+});
+
+test('video details are read from FFmpeg, including phone rotation', () => {
+  const info = parseMediaInfo([
+    '  Duration: 00:01:15.50, start: 0.000000',
+    '  Stream #0:0: Video: h264 (avc1 / 0x31637661), yuv420p, 1920x1080 [SAR 1:1 DAR 16:9], 30 fps',
+    '      displaymatrix: rotation of -90.00 degrees',
+    '  Stream #0:1: Audio: aac, 48000 Hz'
+  ].join('\n'));
+  assert.deepEqual(info, { duration: 75.5, audio: true, video: true, width: 1080, height: 1920 });
+});
+
+test('upload, find a moment and render a vertical MP4 through the API', { timeout: 120000 }, async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'quick-clip-'));
+  const input = path.join(root, 'in.mp4');
+  execFileSync(ffmpeg, ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=440', '-t', '8', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', input]);
+  const quickClips = new QuickClipService(root);
+  const app = express();
+  app.use(express.json());
+  registerClipRoutes({ app, quickClips, requireAPIKey: () => (_req, _res, next) => next() });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  t.after(() => {
+    server.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  const base = `http://127.0.0.1:${server.address().port}/api/clips`;
+  const call = async (url, method = 'GET', body) => {
+    const response = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+    return { status: response.status, data: await response.json() };
+  };
+
+  const source = await quickClips.saveUpload(Readable.from(fs.readFileSync(input)), 'فيديو.mp4');
+  assert.equal(source.width, 640);
+  assert.equal(source.hasAudio, true);
+  await assert.rejects(quickClips.saveUpload(Readable.from('x'), 'notes.txt'), /MP4/);
+  await assert.rejects(quickClips.saveUpload(Readable.from('not a video'), 'bad.mp4'));
+  assert.equal((await quickClips.listSources()).length, 1, 'failed uploads leave nothing behind');
+
+  const analysis = await call(`/sources/${source.id}/analyze`, 'POST', { clipSeconds: 5 });
+  assert.equal(analysis.status, 200);
+  assert.ok(analysis.data.suggestions.length >= 1);
+  assert.equal((await call(`/sources/${source.id}/render`, 'POST', { start: 5, duration: 20 })).status, 400);
+  assert.equal((await call('/sources/..%2F..%2Fetc/analyze', 'POST', {})).status, 404);
+
+  const queued = await call(`/sources/${source.id}/render`, 'POST', {
+    start: 1, duration: 5, layout: 'blur', banner: 'Wait', watermark: '@me', progressBar: true,
+    captions: [{ start: 1, end: 3, text: 'two words' }]
+  });
+  assert.equal(queued.status, 202);
+  let job = queued.data.job;
+  while (job.status === 'queued' || job.status === 'rendering') {
+    await new Promise(resolve => setTimeout(resolve, 250));
+    job = (await call(`/jobs/${job.id}`)).data.job;
+  }
+  assert.equal(job.status, 'done', job.error);
+  const output = await quickClips.probe(quickClips.clipPath(source.id, job.result.file));
+  assert.deepEqual([output.width, output.height, output.audio], [1080, 1920, true]);
+  assert.ok(Math.abs(output.duration - 5) < 0.2);
+});

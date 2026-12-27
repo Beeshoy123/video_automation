@@ -14,6 +14,7 @@ module.exports = [
       'data/captions/**',
       'data/scripts/**',
       'data/videos/**',
+      'data/clips/**',
       'data/thumbnails/**'
     ]
   },
