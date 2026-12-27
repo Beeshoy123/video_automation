@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#06080c">
-  <title>YouTube Automation Studio</title>
+  <title>Lumen</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff4d5e'/%3E%3Cpath d='M12 9.5v13l11-6.5z' fill='white'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,29 +18,31 @@
   <div class="spotlight" aria-hidden="true"></div>
   <div class="app-shell">
     <aside class="sidebar">
-      <a class="brand" href="#overview" aria-label="YouTube Automation Studio home">
+      <a class="brand" href="#overview" aria-label="Lumen home">
         <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
-        <span><strong id="brand-name">Automation Studio</strong><small>Operator console</small></span>
+        <span><strong id="brand-name">Lumen</strong><small>Video studio</small></span>
       </a>
-      <p class="sidebar-label" aria-hidden="true">Rooms</p>
-      <!-- Sidebar = the four rooms (what you make), then studio tools. Room tabs are listed in ROOMS in app.js. -->
+      <p class="sidebar-label" aria-hidden="true">Workspace</p>
+      <!-- Main navigation -->
       <nav aria-label="Main navigation">
         <button class="nav-item active" data-view="overview" data-room="home" data-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="9.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="1.5"/><rect x="13.5" y="11.5" width="7.5" height="9.5" rx="1.5"/><rect x="3" y="15.5" width="7.5" height="5.5" rx="1.5"/></svg> Home</button>
         <!-- Room 1: Create from Scratch -->
-        <button class="nav-item" data-view="operator" data-room="create" data-label="Create"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg> Create from Scratch</button>
+        <button class="nav-item" data-view="operator" data-room="create" data-label="Create"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg> Create</button>
         <!-- Room 2: Clip to Shorts -->
-        <button class="nav-item" data-view="clip" data-room="clip" data-label="Clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><path d="M8.2 8l11.3 9M8.2 16l11.3-9"/></svg> Clip to Shorts</button>
+        <button class="nav-item" data-view="clip" data-room="clip" data-label="Clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><path d="M8.2 8l11.3 9M8.2 16l11.3-9"/></svg> Clip</button>
         <!-- Room 3: Template Maker -->
-        <button class="nav-item" data-view="templates" data-room="templates" data-label="Templates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="6" rx="1.5"/><rect x="3" y="12" width="8" height="9" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/></svg> Template Maker</button>
         <!-- Room 4: Library &amp; Publish -->
-        <button class="nav-item" data-view="pipeline" data-room="library" data-label="Library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17.5" cy="6" r="2"/><circle cx="14.5" cy="18" r="2"/></svg> Library &amp; Publish <b id="review-badge" class="badge hidden">0</b></button>
-        <!-- Studio tools -->
-        <button class="nav-item" data-view="readiness" data-room="readiness" data-label="Checks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l7.5 3v6c0 4.8-3.2 8.2-7.5 9.4-4.3-1.2-7.5-4.6-7.5-9.4v-6z"/><path d="M8.8 12.2l2.3 2.3 4.4-4.6"/></svg> Production readiness</button>
+        <button class="nav-item" data-view="pipeline" data-room="library" data-label="Library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17.5" cy="6" r="2"/><circle cx="14.5" cy="18" r="2"/></svg> Library <b id="review-badge" class="badge hidden">0</b></button>
+      </nav>
+      <div class="sidebar-tools">
+        <nav aria-label="Studio tools">
+        <button class="nav-item" data-view="readiness" data-room="readiness" data-label="Checks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l7.5 3v6c0 4.8-3.2 8.2-7.5 9.4-4.3-1.2-7.5-4.6-7.5-9.4v-6z"/><path d="M8.8 12.2l2.3 2.3 4.4-4.6"/></svg> Checks</button>
         <button class="nav-item" data-view="settings" data-room="settings" data-label="Setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.34 1.87l.06.06a2 2 0 11-2.83 2.83l-.06-.06A1.7 1.7 0 0015 19.4a1.7 1.7 0 00-1 1.55V21a2 2 0 11-4 0v-.09A1.7 1.7 0 009 19.4a1.7 1.7 0 00-1.87.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.7 1.7 0 004.6 15a1.7 1.7 0 00-1.55-1H3a2 2 0 110-4h.09A1.7 1.7 0 004.6 9a1.7 1.7 0 00-.33-1.87l-.06-.06a2 2 0 112.83-2.83l.06.06A1.7 1.7 0 009 4.6a1.7 1.7 0 001-1.55V3a2 2 0 114 0v.09a1.7 1.7 0 001 1.51 1.7 1.7 0 001.87-.34l.06-.06a2 2 0 112.83 2.83l-.06.06A1.7 1.7 0 0019.4 9c.28.66.9 1.05 1.55 1H21a2 2 0 110 4h-.09a1.7 1.7 0 00-1.51 1z"/></svg> Channel setup</button>
       </nav>
       <div class="sidebar-footer">
-        <div class="system-pill"><i id="system-dot"></i><span id="system-label">Connecting…</span></div>
-        <button id="automation-toggle" class="button secondary full">Pause automation</button>
+        <div class="system-pill"><i id="system-dot"></i><span id="system-label">Automation: On</span></div>
+        <button id="automation-toggle" class="button secondary full">Pause</button>
+      </div>
       </div>
     </aside>
 
@@ -50,12 +52,14 @@
       <header class="topbar">
         <div>
           <p class="eyebrow" id="view-eyebrow">OPERATOR OVERVIEW</p>
-          <h1 id="view-title">Know what happens next.</h1>
+          <h1 id="view-title">Home</h1>
+          <p class="clip-top-subtitle">Turn a long video into a Short. Only use videos you have the rights to.</p>
         </div>
         <div class="top-actions">
           <button id="refresh-button" class="icon-button" title="Refresh dashboard" aria-label="Refresh dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 11-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
-          <button id="notifications-button" class="icon-button notification-button" type="button" title="Open notifications" aria-label="Open notifications"><span aria-hidden="true">♢</span><b id="notifications-badge" class="notification-dot hidden"></b></button>
-          <button id="generate-button" class="button primary">＋ Create video</button>
+          <button id="notifications-button" class="icon-button notification-button" type="button" title="Open notifications" aria-label="Open notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><b id="notifications-badge" class="notification-dot hidden"></b></button>
+          <button id="checks-button" class="icon-button header-view-button" type="button" data-view="readiness" title="Checks" aria-label="Checks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l7.5 3v6c0 4.8-3.2 8.2-7.5 9.4-4.3-1.2-7.5-4.6-7.5-9.4v-6z"/><path d="M8.8 12.2l2.3 2.3 4.4-4.6"/></svg></button>
+          <button id="settings-button" class="icon-button header-view-button" type="button" data-view="settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.34 1.87l.06.06a2 2 0 11-2.83 2.83l-.06-.06A1.7 1.7 0 0015 19.4a1.7 1.7 0 00-1 1.55V21a2 2 0 11-4 0v-.09A1.7 1.7 0 009 19.4a1.7 1.7 0 00-1.87.33l-.06.06a2 2 0 11-2.83-2.83l-.06-.06A1.7 1.7 0 004.6 15a1.7 1.7 0 00-1.55-1H3a2 2 0 110-4h.09A1.7 1.7 0 004.6 9a1.7 1.7 0 00-.33-1.87l-.06-.06a2 2 0 112.83-2.83l.06.06A1.7 1.7 0 009 4.6a1.7 1.7 0 001-1.55V3a2 2 0 114 0v.09a1.7 1.7 0 001 1.51 1.7 1.7 0 001.87-.34l.06-.06a2 2 0 112.83 2.83l.06.06A1.7 1.7 0 0019.4 9c.28.66.9 1.05 1.55 1H21a2 2 0 110 4h-.09a1.7 1.7 0 00-1.51 1z"/></svg></button>
         </div>
       </header>
 
@@ -65,7 +69,7 @@
            HOME · entry point to the four rooms
            ============================================================ -->
       <section id="overview-view" class="view active">
-        <header class="studio-hero" aria-labelledby="studio-hero-title">
+        <header class="studio-hero" aria-labelledby="studio-hero-title" hidden>
           <div class="studio-hero-copy">
             <p class="eyebrow">AI VIDEO OPERATIONS</p>
             <h1 id="studio-hero-title">Build. Review. Publish.</h1>
@@ -125,38 +129,30 @@
           </div>
         </header>
         <article id="ready-state-panel" class="ready-state-panel hidden"></article>
-        <div id="setup-banner" class="setup-banner hidden"><div><strong>Finish setup to activate your agents</strong><p>The operator console is ready, but generation and publishing stay disabled until credentials are configured.</p></div><code>npm run walkthrough</code></div>
+        <div id="setup-banner" class="setup-banner hidden"><span>Setup required</span><button type="button" class="text-button" data-view="settings">View steps</button></div>
         <article id="onboarding-panel" class="onboarding-panel hidden" aria-labelledby="onboarding-title"></article>
         <section class="overview-launcher" aria-labelledby="launcher-title">
           <div class="launcher-heading">
-            <div><h2 id="launcher-title">What are you making today?</h2><p>Choose a workflow. Your existing review, safety, and publishing controls remain in place.</p></div>
+            <div><h2 id="launcher-title">What are you making today?</h2></div>
           </div>
-          <!-- One card per room. The small line under each names the engines that room runs on. -->
           <div class="launcher-grid">
-            <article class="launcher-card launcher-create">
-              <div class="launcher-preview"><div class="launcher-icon">✦</div><span class="engine-badge">Room 1</span></div>
-              <div class="launcher-copy"><h3>Create from Scratch</h3><p>Turn a topic into a finished explainer, story, or faceless video.</p><span>Script &amp; SEO · Media &amp; Voice · FFmpeg &amp; Cut · Storage &amp; Gate</span></div>
-              <div class="launcher-actions"><button id="overview-create-button" class="button primary">Start creating <span aria-hidden="true">→</span></button><button class="button secondary" data-view="operator">Find an idea</button></div>
-            </article>
-            <article class="launcher-card launcher-clip">
-              <div class="launcher-preview"><div class="launcher-icon">✂</div><span class="engine-badge">Room 2</span></div>
-              <div class="launcher-copy"><h3>Clip to Shorts</h3><p>Cut a long video into vertical Shorts, or build compliant campaign clips.</p><span>FFmpeg &amp; Cut · Storage &amp; Gate</span></div>
-              <div class="launcher-actions"><button class="button secondary" data-view="clip">Open clipping room <span aria-hidden="true">→</span></button><button class="button ghost" data-view="pipeline">Shorts from a finished video</button></div>
-            </article>
-            <article class="launcher-card launcher-templates">
-              <div class="launcher-preview"><div class="launcher-icon">▦</div><span class="engine-badge">Room 3 · soon</span></div>
-              <div class="launcher-copy"><h3>Template Maker</h3><p>Repeatable lists, quizzes, stories, and podcast clips.</p><span>Media &amp; Voice · FFmpeg &amp; Cut · Storage &amp; Gate</span></div>
-              <div class="launcher-actions"><button class="button secondary" data-view="templates">See what is planned</button></div>
-            </article>
-            <article class="launcher-card launcher-library">
-              <div class="launcher-preview"><div class="launcher-icon">◈</div><span class="engine-badge">Room 4</span></div>
-              <div class="launcher-copy"><h3>Library &amp; Publish</h3><p>Review drafts, schedule releases, and check retention.</p><span>Storage &amp; Gate · YouTube &amp; Data</span></div>
-              <div class="launcher-actions"><button class="button secondary" data-view="pipeline">Open library <span aria-hidden="true">→</span></button></div>
-            </article>
+            <button id="overview-create-button" class="launcher-card launcher-create" type="button">
+              <span class="launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18"/><path d="m5.6 5.6 12.8 12.8M18.4 5.6 5.6 18.4"/></svg></span>
+              <span class="launcher-copy"><h3>Create</h3><p>Start a video from a topic.</p></span>
+              <span class="launcher-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="launcher-card launcher-clip" data-view="clip" type="button">
+              <span class="launcher-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><path d="M8.2 8l11.3 9M8.2 16l11.3-9"/></svg></span>
+              <span class="launcher-copy"><h3>Clip</h3><p>Turn a long video into a Short.</p></span>
+              <span class="launcher-arrow" aria-hidden="true">→</span>
+            </button>
           </div>
         </section>
+        <button id="review-queue-link" class="review-queue-link hidden" type="button" data-view="pipeline">
+          <span id="review-queue-count"></span>
+        </button>
         <section class="template-rail" aria-labelledby="template-rail-title">
-          <div class="rail-heading"><div><p class="eyebrow">QUICK STARTS</p><h2 id="template-rail-title">Start with a template</h2><p>Prefill a proven format, then adjust every detail before generation.</p></div><span class="rail-note">Editable presets</span></div>
+          <div class="rail-heading"><div><p class="eyebrow">QUICK STARTS</p><h2 id="template-rail-title">Start with a template</h2><p>Choose a starting point, then adjust it before making your video.</p></div></div>
           <div class="template-track">
             <article class="template-card template-card-mystery" data-template="mystery"><div class="template-thumb"><img src="https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&amp;fit=crop&amp;w=900&amp;q=82" alt="Foggy forest for a mystery story"><span class="template-pill">Narrative</span></div><strong>Mystery story</strong><small>Cinematic suspense</small><div class="template-actions"><button type="button" data-template-preview="mystery">Preview</button><button type="button" class="use-template" data-template-use="mystery">Use</button><button type="button" aria-label="Save Mystery story as a preset" data-template-save="mystery">☆</button></div></article>
             <article class="template-card template-card-scary" data-template="scary"><div class="template-thumb"><img src="https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&amp;fit=crop&amp;w=900&amp;q=82" alt="Dark dramatic architecture for a scary story"><span class="template-pill">Dark</span></div><strong>Scary story</strong><small>Suspense · moody</small><div class="template-actions"><button type="button" data-template-preview="scary">Preview</button><button type="button" class="use-template" data-template-use="scary">Use</button><button type="button" aria-label="Save Scary story as a preset" data-template-save="scary">☆</button></div></article>
@@ -201,45 +197,49 @@
            Engines: Script &amp; SEO, Media &amp; Voice, FFmpeg &amp; Cut, Storage &amp; Gate
            ============================================================ -->
       <section id="operator-view" class="view">
-        <div class="section-intro"><div><h2>Find your video direction</h2><p>Start with a topic you care about. We’ll look for demand, beginner-friendly angles, and useful video opportunities.</p></div><span id="operator-strategy-status" class="status">Not configured</span></div>
+        <div class="create-run-status hidden" id="create-run-status" role="status" aria-live="polite"></div>
         <article class="panel niche-finder-panel">
-          <div class="niche-finder-heading"><div><span class="niche-step">1</span><div><h2>What could you make videos about?</h2><p>You don’t need a perfect niche. Start with an interest, skill, job, hobby, or problem you understand.</p></div></div><span class="niche-example">Example: home workouts for busy beginners</span></div>
+          <div class="niche-finder-heading"><div><div><h2>What's your video about?</h2></div></div></div>
           <form id="niche-finder-form" class="niche-finder-form">
-            <label class="niche-input"><span class="visually-hidden">Topic or interest</span><input name="niche" maxlength="160" placeholder="Type an interest or audience..." required><button type="submit" class="button primary">Find opportunities</button></label>
+            <label class="niche-input"><span class="visually-hidden">Topic or interest</span><input name="niche" maxlength="160" placeholder="Type an interest or audience..." required><span class="niche-main-actions"><button id="create-make-video" type="button" class="button primary">Make a video</button><button type="submit" class="button secondary">Suggest ideas</button></span></label>
             <div class="niche-suggestions" aria-label="Example topics"><button type="button" data-niche-suggestion="budget travel for students">Budget travel</button><button type="button" data-niche-suggestion="simple AI tools for beginners">Simple AI tools</button><button type="button" data-niche-suggestion="healthy meals for busy people">Healthy meals</button><button type="button" data-niche-suggestion="history stories people remember">History stories</button></div>
           </form>
           <div id="niche-finder-results" class="niche-finder-results hidden"></div>
         </article>
-        <div class="advanced-operator-heading"><div><h2>Automate this direction</h2><p>Once you find an angle you like, the optional video planner can plan and produce videos for you.</p></div></div>
-        <div class="operator-grid">
-          <form id="strategy-form" class="panel settings-form">
-            <div class="panel-heading"><div><p class="eyebrow">CHANNEL MANDATE</p><h2>What should this channel achieve?</h2></div></div>
-            <div class="form-grid">
-              <label class="full-row"><span>Objective</span><textarea name="objective" rows="3" maxlength="1000" placeholder="Become the most trusted practical channel for small businesses adopting AI." required></textarea></label>
-              <label class="full-row"><span>Audience</span><textarea name="audience" rows="2" maxlength="500" placeholder="Owners and operators at 5–50 person service businesses" required></textarea></label>
-              <label class="full-row"><span>Value proposition</span><textarea name="valueProposition" rows="2" maxlength="1000" placeholder="Clear, tested advice viewers can apply this week"></textarea></label>
-              <label class="full-row"><span>Content pillars</span><input name="contentPillars" placeholder="AI workflows, automation playbooks, tool reviews" required><small>Separate 1–8 durable themes with commas.</small></label>
-              <label><span>Videos per week</span><input name="cadencePerWeek" type="number" min="1" max="7" value="1"></label>
-              <label><span>Videos per planning run</span><input name="videosPerRun" type="number" min="1" max="5" value="1"></label>
-              <label><span>Default format</span><select name="defaultFormat"><option value="explainer">Explainer</option><option value="tutorial">Tutorial</option><option value="list">List</option><option value="review">Review</option><option value="story">Story</option></select></label>
-              <label><span>Default length</span><select name="defaultLength"><option value="short">Short · 2–4 min</option><option value="medium">Medium · 8–12 min</option><option value="long">Long · 15–20 min</option></select></label>
-              <label class="full-row"><span>Success metric</span><input name="successMetric" maxlength="300" placeholder="Qualified subscribers and returning viewers"></label>
-              <label class="full-row"><span>Boundaries and constraints</span><textarea name="constraints" rows="3" maxlength="2000" placeholder="No hype, no unverified statistics, explain costs and tradeoffs."></textarea></label>
+        <span id="operator-strategy-status" class="hidden">Not configured</span>
+        <details class="create-advanced">
+          <summary>Automatic channel planner</summary>
+          <div class="advanced-operator-heading"><div><h2>Automate this direction</h2><p>Once you find an angle you like, the optional video planner can plan and produce videos for you.</p></div></div>
+          <div class="operator-grid">
+            <form id="strategy-form" class="settings-form">
+              <div class="panel-heading"><div><p class="eyebrow">CHANNEL MANDATE</p><h2>What should this channel achieve?</h2></div></div>
+              <div class="form-grid">
+                <label class="full-row"><span>Objective</span><textarea name="objective" rows="3" maxlength="1000" placeholder="Become the most trusted practical channel for small businesses adopting AI." required></textarea></label>
+                <label class="full-row"><span>Audience</span><textarea name="audience" rows="2" maxlength="500" placeholder="Owners and operators at 5–50 person service businesses" required></textarea></label>
+                <label class="full-row"><span>Value proposition</span><textarea name="valueProposition" rows="2" maxlength="1000" placeholder="Clear, tested advice viewers can apply this week"></textarea></label>
+                <label class="full-row"><span>Content pillars</span><input name="contentPillars" placeholder="AI workflows, automation playbooks, tool reviews" required><small>Separate 1–8 durable themes with commas.</small></label>
+                <label><span>Videos per week</span><input name="cadencePerWeek" type="number" min="1" max="7" value="1"></label>
+                <label><span>Videos per planning run</span><input name="videosPerRun" type="number" min="1" max="5" value="1"></label>
+                <label><span>Default format</span><select name="defaultFormat"><option value="explainer">Explainer</option><option value="tutorial">Tutorial</option><option value="list">List</option><option value="review">Review</option><option value="story">Story</option></select></label>
+                <label><span>Default length</span><select name="defaultLength"><option value="short">Short · 2–4 min</option><option value="medium">Medium · 8–12 min</option><option value="long">Long · 15–20 min</option></select></label>
+                <label class="full-row"><span>Success metric</span><input name="successMetric" maxlength="300" placeholder="Qualified subscribers and returning viewers"></label>
+                <label class="full-row"><span>Boundaries and constraints</span><textarea name="constraints" rows="3" maxlength="2000" placeholder="No hype, no unverified statistics, explain costs and tradeoffs."></textarea></label>
+              </div>
+              <p class="callout">Video planning uses YouTube trend signals, configured competitors, and channel history. Publishing still obeys your quality, factual-review, rights, and approval gates.</p>
+              <div class="form-actions"><button type="submit" class="button secondary">Save strategy</button><button id="activate-operator-button" type="button" class="button primary">Activate & run now</button><button id="pause-operator-button" type="button" class="button danger hidden">Pause operator</button></div>
+            </form>
+            <div class="operator-side">
+              <article class="panel">
+                <div class="panel-heading"><div><p class="eyebrow">CURRENT RUN</p><h2 id="operator-run-title">Waiting for a strategy</h2></div><div class="run-actions"><button id="resume-operator-run" class="text-button approve hidden">Resume run</button><button id="cancel-operator-run" class="text-button hidden">Stop run</button></div></div>
+                <div id="operator-run-summary"></div>
+              </article>
+              <article class="panel">
+                <div class="panel-heading"><div><p class="eyebrow">EDITORIAL PLAN</p><h2>What Lumen decided to make</h2></div></div>
+                <div id="operator-plan" class="plan-list"></div>
+              </article>
             </div>
-            <p class="callout">Video planning uses YouTube trend signals, configured competitors, and channel history. Publishing still obeys your quality, factual-review, rights, and approval gates.</p>
-            <div class="form-actions"><button type="submit" class="button secondary">Save strategy</button><button id="activate-operator-button" type="button" class="button primary">Activate & run now</button><button id="pause-operator-button" type="button" class="button danger hidden">Pause operator</button></div>
-          </form>
-          <div class="operator-side">
-            <article class="panel">
-              <div class="panel-heading"><div><p class="eyebrow">CURRENT RUN</p><h2 id="operator-run-title">Waiting for a strategy</h2></div><div class="run-actions"><button id="resume-operator-run" class="text-button approve hidden">Resume run</button><button id="cancel-operator-run" class="text-button hidden">Stop run</button></div></div>
-              <div id="operator-run-summary"></div>
-            </article>
-            <article class="panel">
-              <div class="panel-heading"><div><p class="eyebrow">EDITORIAL PLAN</p><h2>What Lumen decided to make</h2></div></div>
-              <div id="operator-plan" class="plan-list"></div>
-            </article>
           </div>
-        </div>
+        </details>
       </section>
 
       <!-- ============================================================
@@ -256,66 +256,85 @@
            Engines: FFmpeg &amp; Cut, Storage &amp; Gate · script: clip-room.js
            ============================================================ -->
       <section id="clip-view" class="view">
-        <div class="section-intro"><div><h2>Quick clip</h2><p>Add a long video, pick a moment, style it, render a vertical MP4. Everything stays on this computer. Only clip video you have the rights to use.</p></div></div>
         <div class="qc-grid">
-          <div>
-            <article class="panel">
-              <h3><b>1</b> Video</h3>
-              <label class="qc-drop"><span>Add a video (MP4, MOV, M4V, WebM)</span><input id="qc-file" type="file" accept=".mp4,.mov,.m4v,.webm,video/mp4,video/webm,video/quicktime"></label>
+          <div class="qc-step-column">
+            <article class="panel qc-step-panel">
+              <h3><b>1</b> Add video</h3>
+              <label class="qc-dropzone">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M5 14v5h14v-5"/></svg>
+                <strong>Choose a video</strong>
+                <small>Click or drop an MP4, MOV, M4V, or WebM video</small>
+                <input id="qc-file" type="file" accept=".mp4,.mov,.m4v,.webm,video/mp4,video/webm,video/quicktime">
+              </label>
               <div id="qc-upload-progress" class="qc-progress hidden"><i id="qc-upload-bar"></i></div>
-              <label><span>Your videos</span><select id="qc-source"></select></label>
-              <button id="qc-delete" type="button" class="text-button danger-text">Delete this video</button>
-            </article>
-            <article class="panel">
-              <h3><b>2</b> Moments</h3>
-              <div class="qc-row">
-                <label><span>Clip length</span><select id="qc-length"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select></label>
-                <label><span>How many</span><select id="qc-max"><option value="3">3</option><option value="5" selected>5</option><option value="8">8</option></select></label>
+              <div class="qc-source-controls hidden">
+                <label><span>Your videos</span><select id="qc-source"></select></label>
+                <button id="qc-delete" type="button" class="text-button danger-text">Delete this video</button>
               </div>
+            </article>
+            <article class="panel qc-step-panel qc-moment-panel">
+              <h3><b>2</b> Pick moment</h3>
+              <label><span>Clip length</span><select id="qc-length"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select></label>
               <button id="qc-analyze" type="button" class="button secondary">Find loud moments</button>
               <div id="qc-suggestions" class="qc-list"></div>
-            </article>
-          </div>
-          <div>
-            <article class="panel">
-              <div class="qc-stage"><canvas id="qc-canvas" width="540" height="960" aria-label="Preview of the vertical clip"></canvas><div class="qc-safe hidden" aria-hidden="true"><i></i><i></i></div><p id="qc-empty"></p></div>
-              <video id="qc-video" playsinline preload="auto"></video>
-              <div class="qc-transport"><button id="qc-play" type="button" class="button secondary small">Play</button><span id="qc-time" class="qc-time">00:00.0 / 00:00.0</span><label class="qc-check"><input id="qc-safe-toggle" type="checkbox">Safe zone</label></div>
-              <canvas id="qc-wave" class="qc-wave" width="600" height="72" aria-label="Loudness over the whole video. Click to jump."></canvas>
-              <div class="qc-row">
+              <div class="qc-trim-controls">
                 <label><span>Start (seconds)</span><input id="qc-start" type="number" step="0.5" min="0" value="0"></label>
                 <label><span>Length (5–60)</span><input id="qc-duration" type="number" step="0.5" min="5" max="60" value="30"></label>
-                <button id="qc-here" type="button" class="button ghost small">Start here</button>
-                <button id="qc-end-here" type="button" class="button ghost small">End here</button>
+                <div class="qc-trim-actions">
+                  <button id="qc-here" type="button" class="button ghost small">Start here</button>
+                  <button id="qc-end-here" type="button" class="button ghost small">End here</button>
+                </div>
               </div>
+              <details class="qc-more-options">
+                <summary>More options</summary>
+                <label><span>How many</span><select id="qc-max"><option value="3">3</option><option value="5" selected>5</option><option value="8">8</option></select></label>
+                <label class="qc-check"><input id="qc-safe-toggle" type="checkbox">Safe zone</label>
+              </details>
             </article>
           </div>
-          <div>
-            <article class="panel">
+          <article class="panel qc-preview-panel">
+            <div class="qc-stage"><canvas id="qc-canvas" width="540" height="960" aria-label="Preview of the vertical clip"></canvas><div class="qc-safe hidden" aria-hidden="true"><i></i><i></i></div><p id="qc-empty"></p></div>
+            <video id="qc-video" playsinline preload="auto"></video>
+            <div class="qc-transport"><button id="qc-play" type="button" class="button secondary small">Play</button><span id="qc-time" class="qc-time">00:00.0 / 00:00.0</span></div>
+            <canvas id="qc-wave" class="qc-wave hidden" width="600" height="72" aria-label="Loudness over the whole video. Click to jump."></canvas>
+          </article>
+          <div class="qc-tools-column">
+            <article class="panel qc-step-panel qc-style-panel">
               <h3><b>3</b> Style</h3>
-              <div class="qc-layouts"><button type="button" class="button secondary small active" data-qc-layout="fill">Fill</button><button type="button" class="button secondary small" data-qc-layout="blur">Blur background</button><button type="button" class="button secondary small" data-qc-layout="fit">Fit</button></div>
-              <div class="qc-row">
-                <label><span>Focus left ↔ right</span><input id="qc-pan" type="range" min="0" max="100" value="50"></label>
-                <label><span>Zoom</span><input id="qc-zoom" type="range" min="100" max="200" value="100"></label>
+              <div class="qc-layouts">
+                <div class="qc-layout-choice"><button type="button" class="button secondary small active" data-qc-layout="fill">Fill</button><small>Fill the screen; edges may crop.</small></div>
+                <div class="qc-layout-choice"><button type="button" class="button secondary small" data-qc-layout="blur">Blur background</button><small>Show the full video with soft sides.</small></div>
+                <div class="qc-layout-choice"><button type="button" class="button secondary small" data-qc-layout="fit">Fit</button><small>Show the full video with empty sides.</small></div>
               </div>
-              <label><span>Top banner</span><input id="qc-banner" type="text" maxlength="80" placeholder="Leave empty for none"></label>
-              <label><span>Channel tag</span><input id="qc-watermark" type="text" maxlength="40" placeholder="@yourchannel"></label>
-              <label class="qc-check"><input id="qc-bar" type="checkbox">Progress bar</label>
+              <details class="qc-more-options">
+                <summary>More options</summary>
+                <div class="qc-advanced-controls">
+                  <label><span>Focus</span><input id="qc-pan" type="range" min="0" max="100" value="50"></label>
+                  <label><span>Zoom</span><input id="qc-zoom" type="range" min="100" max="200" value="100"></label>
+                  <label><span>Top banner</span><input id="qc-banner" type="text" maxlength="80" placeholder="Leave empty for none"></label>
+                  <label><span>Channel tag</span><input id="qc-watermark" type="text" maxlength="40" placeholder="@yourchannel"></label>
+                  <label class="qc-check"><input id="qc-bar" type="checkbox">Progress bar</label>
+                </div>
+              </details>
             </article>
-            <article class="panel">
-              <h3>Captions</h3>
-              <div class="qc-row">
-                <label><span>Style</span><select id="qc-style"><option value="pop">Word highlight</option><option value="pill">Dark box</option><option value="outline">White outline</option><option value="neon">Neon</option></select></label>
-                <label><span>Size</span><input id="qc-size" type="range" min="40" max="110" value="68"></label>
-              </div>
-              <label><span>Height on screen</span><input id="qc-y" type="range" min="20" max="88" value="74"></label>
-              <label><span>Paste the words said in this clip</span><textarea id="qc-script" rows="2" placeholder="Optional"></textarea></label>
-              <div class="qc-row"><button id="qc-split" type="button" class="button secondary small">Spread across clip</button><button id="qc-add-caption" type="button" class="button ghost small">＋ Line at playhead</button></div>
+            <article class="panel qc-step-panel qc-caption-panel">
+              <h3><b>4</b> Captions</h3>
+              <label><span>Paste the words said in this clip</span><textarea id="qc-script" rows="2" placeholder="Paste the words here"></textarea></label>
+              <button id="qc-split" type="button" class="button secondary small">Spread across clip</button>
+              <details class="qc-more-options">
+                <summary>More options</summary>
+                <div class="qc-advanced-controls">
+                  <label><span>Style</span><select id="qc-style"><option value="pop">Word highlight</option><option value="pill">Dark box</option><option value="outline">White outline</option><option value="neon">Neon</option></select></label>
+                  <label><span>Size</span><input id="qc-size" type="range" min="40" max="110" value="68"></label>
+                  <label><span>Height on screen</span><input id="qc-y" type="range" min="20" max="88" value="74"></label>
+                  <button id="qc-add-caption" type="button" class="button ghost small">＋ Line at playhead</button>
+                </div>
+              </details>
               <div id="qc-captions" class="qc-captions"></div>
             </article>
-            <article class="panel">
-              <h3><b>4</b> Export</h3>
-              <button id="qc-render" type="button" class="button primary">Render MP4</button>
+            <article class="panel qc-step-panel qc-export-panel">
+              <h3><b>5</b> Make clip</h3>
+              <button id="qc-render" type="button" class="button primary">Add a video first</button>
               <div id="qc-render-progress" class="qc-progress hidden"><i id="qc-render-bar"></i></div>
               <div id="qc-clips" class="qc-list"></div>
             </article>
@@ -361,8 +380,8 @@
         <article class="panel">
           <div class="panel-heading"><div><p class="eyebrow">PLANNED FORMATS</p><h2>What this room will make</h2></div></div>
           <ul class="planned-list"><li>Top 10 lists</li><li>Quizzes</li><li>Story videos</li><li>Podcast audiograms</li></ul>
-          <p class="callout">Until then, the quick-start templates on Home fill in the Create form for you.</p>
-          <button type="button" class="button secondary" data-view="overview">Go to quick starts</button>
+          <p class="callout">Until then, use a quick-start template in Create.</p>
+          <button type="button" class="button secondary" data-view="operator">Open Create</button>
         </article>
       </section>
 

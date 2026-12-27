@@ -28,7 +28,7 @@
   // Order follows the rooms, so views slide in the direction of the sidebar.
   const VIEW_META = {
     overview: ['STUDIO HOME', 'Know what happens next.', 'Home'],
-    operator: ['CREATE FROM SCRATCH', 'Give Lumen the strategy.', 'Idea finder'],
+    operator: ['CREATE', 'Make a video from a topic.', 'Create'],
     clip: ['CLIP TO SHORTS', 'Turn a long video into Shorts.', 'Quick clip'],
     campaign: ['CLIP TO SHORTS', 'Build a campaign-ready video.', 'Campaign clips'],
     templates: ['TEMPLATE MAKER', 'Repeatable formats, coming soon.', 'Template Maker'],
@@ -36,31 +36,17 @@
     calendar: ['LIBRARY & PUBLISH', 'Plan before you generate.', 'Calendar'],
     analytics: ['LIBRARY & PUBLISH', 'Turn results into the next move.', 'Analytics'],
     readiness: ['PRODUCTION READINESS', 'Verify before autonomy runs.', 'Readiness'],
-    settings: ['CHANNEL GUARDRAILS', 'Make every agent sound like you.', 'Setup']
+    settings: ['CHANNEL GUARDRAILS', 'Make every agent sound like you.', 'Settings']
   };
-  let currentView = 'overview';
   const baseSwitchView = window.switchView;
   if (typeof baseSwitchView === 'function') {
     window.switchView = function (view) {
       if (!VIEW_META[view]) return baseSwitchView(view);
-      const changed = view !== currentView;
-      const previous = currentView;
-      currentView = view;
       baseSwitchView(view);
       document.title = `${VIEW_META[view][2]} · Lumen`;
       const section = $(`#${view}-view`);
       if (section) {
-        // Directional slide: forward views enter from the right, back from the left.
-        const order = Object.keys(VIEW_META);
-        section.style.setProperty('--enter-from', order.indexOf(view) >= order.indexOf(previous) ? '1' : '-1');
         delete section.dataset.viewEnter;
-        if (changed && !reduceMotion) {
-          void section.offsetWidth; // restart animation
-          section.dataset.viewEnter = 'true';
-        }
-        // Restagger static children + arm scroll reveals
-        Array.from(section.children).forEach((child, i) => child.style.setProperty('--i', i));
-        armReveals(section);
       }
     };
   }
@@ -132,7 +118,14 @@
       run: () => { const el = $(selector); if (el) el.click(); }
     });
     cmds.push(
-      action('Create video', 'Queue a new generation job', '#generate-button', 'generate new video create'),
+      {
+        group: 'Actions',
+        icon: 'action',
+        label: 'Open Create',
+        hint: 'Start with a topic',
+        keywords: 'create video topic idea',
+        run: () => window.switchView('operator')
+      },
       action('Add backlog idea', 'Save a topic for later', '#add-idea-button', 'idea backlog topic'),
       action('Run verified readiness check', 'Prove the production path', '#run-readiness-button', 'readiness verify dry run check'),
       ui.state?.system?.automationPaused
@@ -222,7 +215,7 @@
     if (event.key === '/') { event.preventDefault(); return openPalette(); }
     if (event.key.toLowerCase() === 'n') {
       event.preventDefault();
-      if (!$('#generate-button').disabled) $('#generate-dialog').showModal();
+      window.switchView('operator');
       return;
     }
     // g-chords: g o → overview, g p → pipeline …
@@ -303,31 +296,10 @@
     });
   }
 
-  /* ---------- 6. Scroll reveals (static panels only) ---------- */
-  const io = 'IntersectionObserver' in window && !reduceMotion
-    ? new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('revealed');
-          io.unobserve(entry.target);
-        }
-      }
-    }, { threshold: .06, rootMargin: '0px 0px -36px 0px' })
-    : null;
-  function armReveals(scope) {
-    if (!io) return;
-    (scope || document).querySelectorAll('.panel:not(.revealed)').forEach(panel => {
-      panel.classList.add('reveal');
-      io.observe(panel);
-    });
-  }
-
   /* ---------- 7. Sticky topbar elevation ---------- */
-  const topbar = $('.topbar');
   window.addEventListener('scroll', () => {
     document.body.classList.toggle('scrolled', window.scrollY > 10);
   }, { passive: true });
-  if (topbar) armReveals(document);
 
   /* ---------- 8. Toast v2 (icon + slide, keeps API) ---------- */
   const origShowToast = window.showToast;
@@ -378,6 +350,5 @@
   /* ---------- 11. First-paint boot sequence ---------- */
   requestAnimationFrame(() => requestAnimationFrame(() => {
     document.documentElement.classList.remove('preboot');
-    armReveals($('.view.active'));
   }));
 })();

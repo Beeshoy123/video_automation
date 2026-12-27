@@ -65,6 +65,8 @@
     state.length = source ? Math.min(Number(q('#qc-length').value), source.duration, MAX_SECONDS) : 30;
     q('#qc-empty').classList.toggle('hidden', Boolean(source));
     q('#qc-empty').textContent = source ? '' : 'Add a video to start.';
+    q('.qc-source-controls').classList.toggle('hidden', !source);
+    wave.classList.toggle('hidden', !source);
     video.pause();
     if (source) {
       video.src = state.localUrls.get(source.id) || `${sourceUrl(source.id)}/video`;
@@ -73,6 +75,7 @@
       video.load();
     }
     for (const id of ['#qc-analyze', '#qc-delete', '#qc-play', '#qc-render', '#qc-here', '#qc-end-here']) q(id).disabled = !source;
+    q('#qc-render').textContent = source ? 'Make clip' : 'Add a video first';
     syncTrim();
     renderSuggestions();
     renderCaptions();
@@ -367,7 +370,7 @@
     } finally {
       state.busy = false;
       button.disabled = !state.source;
-      button.textContent = 'Render MP4';
+      button.textContent = state.source ? 'Make clip' : 'Add a video first';
       bar.style.width = '0';
       q('#qc-render-progress').classList.add('hidden');
     }
@@ -381,6 +384,25 @@
   }
 
   // ----- events -----
+  const dropZone = q('.qc-dropzone');
+  for (const eventName of ['dragenter', 'dragover']) {
+    dropZone.addEventListener(eventName, event => {
+      event.preventDefault();
+      dropZone.classList.add('dragover');
+    });
+  }
+  dropZone.addEventListener('dragleave', event => {
+    if (!dropZone.contains(event.relatedTarget)) dropZone.classList.remove('dragover');
+  });
+  dropZone.addEventListener('drop', event => {
+    event.preventDefault();
+    dropZone.classList.remove('dragover');
+    if (q('#qc-file').disabled) return;
+    const file = event.dataTransfer?.files[0];
+    if (!file) return;
+    if (!/\.(mp4|mov|m4v|webm)$/i.test(file.name)) return fail(new Error('Choose an MP4, MOV, M4V, or WebM video.'));
+    upload(file);
+  });
   q('#qc-file').addEventListener('change', event => { if (event.target.files[0]) upload(event.target.files[0]); });
   q('#qc-source').addEventListener('change', event => selectSource(state.sources.find(source => source.id === event.target.value) || null));
   q('#qc-delete').addEventListener('click', async () => {
@@ -444,6 +466,11 @@
   q('#qc-render').addEventListener('click', renderClip);
 
   function enter() {
+    if (document.body.dataset.room === 'clip') {
+      const title = document.querySelector('#view-title');
+      if (title) title.textContent = 'Clip';
+      window.scrollTo(0, 0);
+    }
     if (location.hash !== '#clip') return video.pause();
     loadSources().catch(fail);
     if (!state.drawing) {

@@ -15,6 +15,31 @@ const ui = {
 const $ = selector => document.querySelector(selector);
 const $$ = selector => Array.from(document.querySelectorAll(selector));
 
+const templateRail = $('#overview-view .template-rail');
+const createView = $('#operator-view');
+const createAdvancedAnchor = createView?.querySelector('.create-advanced');
+if (templateRail && createView && createAdvancedAnchor) createView.insertBefore(templateRail, createAdvancedAnchor);
+$$('.template-actions [data-template-preview]').forEach(button => {
+  const title = button.closest('.template-card')?.querySelector('strong')?.textContent || 'template';
+  button.setAttribute('aria-label', `Preview ${title}`);
+  button.title = `Preview ${title}`;
+  button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>';
+});
+
+const libraryView = $('#pipeline-view');
+const overviewStats = $('#overview-view .stats-grid');
+if (libraryView && overviewStats) libraryView.prepend(overviewStats);
+
+$$('#overview-view > .overview-grid').forEach(panel => libraryView?.append(panel));
+
+const readyStatePanel = $('#ready-state-panel');
+const libraryIntro = libraryView?.querySelector('.section-intro');
+if (readyStatePanel && libraryView && libraryIntro) libraryView.insertBefore(readyStatePanel, libraryIntro);
+
+const onboardingPanel = $('#onboarding-panel');
+const setupView = $('#settings-view');
+if (onboardingPanel && setupView) setupView.prepend(onboardingPanel);
+
 function escapeHTML(value) {
   return String(value ?? '')
     .replaceAll('&', '&amp;')
@@ -119,18 +144,22 @@ function renderDashboard() {
   const scheduled = state.schedule.filter(item => item.status === 'scheduled');
   const actionableJobs = state.jobs.filter(job => ['queued', 'running', 'failed', 'interrupted'].includes(job.status));
 
-  $('#brand-name').textContent = 'Video Automation Studio';
+  $('#brand-name').textContent = 'Lumen';
   $('#setup-banner').classList.toggle('hidden', !state.system.setupRequired);
-  $('#system-label').textContent = state.system.setupRequired
-    ? 'Setup required'
-    : state.system.automationPaused ? 'Automation paused' : `${state.system.agents.length} agents online`;
+  const automationPaused = state.system.automationPaused || state.system.setupRequired;
+  $('#system-label').textContent = automationPaused ? 'Automation: Paused' : 'Automation: On';
   $('#system-dot').classList.toggle('online', state.system.initialized && !state.system.automationPaused && !state.system.setupRequired);
-  $('#automation-toggle').textContent = state.system.automationPaused ? 'Resume automation' : 'Pause automation';
+  $('#automation-toggle').textContent = automationPaused ? 'Resume automation' : 'Pause automation';
   $('#automation-toggle').disabled = state.system.setupRequired;
-  $('#generate-button')?.setAttribute('aria-disabled', String(state.system.setupRequired));
-  $('#generate-button').disabled = state.system.setupRequired;
   $('#review-badge').textContent = reviews.length;
   $('#review-badge').classList.toggle('hidden', reviews.length === 0);
+  const reviewQueueLink = $('#review-queue-link');
+  if (reviewQueueLink) {
+    const reviewQueueCount = $('#review-queue-count');
+    reviewQueueCount.textContent = `${reviews.length} video${reviews.length === 1 ? '' : 's'} waiting for review`;
+    reviewQueueLink.setAttribute('aria-label', reviewQueueCount.textContent);
+    reviewQueueLink.classList.toggle('hidden', reviews.length === 0);
+  }
   const notificationCount = (state.notifications || []).length || (state.events || []).filter(event => event.status === 'error').length;
   $('#notifications-badge').classList.toggle('hidden', notificationCount === 0);
 
@@ -655,11 +684,19 @@ function renderOperator(strategy, runs, system) {
   }
 
   const strategyStatus = strategy?.status || 'not_configured';
-  $('#operator-strategy-status').className = `status ${escapeHTML(strategyStatus)}`;
+  $('#operator-strategy-status').className = `hidden status ${escapeHTML(strategyStatus)}`;
   $('#operator-strategy-status').textContent = label(strategyStatus);
   const run = runs[0];
   const active = run && ['queued', 'running', 'cancelling'].includes(run.status);
   const recoverable = run && ['failed', 'interrupted', 'completed_with_issues'].includes(run.status);
+  const runStatus = $('#create-run-status');
+  const showRunStatus = Boolean(active || recoverable);
+  runStatus.className = `create-run-status status${showRunStatus ? ` ${escapeHTML(run.status)}` : ' hidden'}`;
+  runStatus.textContent = active
+    ? `Video planning is ${label(run.status).toLowerCase()} · ${run.progress || 0}%`
+    : recoverable
+      ? `Video planning ${label(run.status).toLowerCase()}${run.error ? `: ${run.error}` : '.'}`
+      : '';
   $('#activate-operator-button').disabled = Boolean(system.setupRequired || active || system.readiness?.status === 'failed');
   $('#activate-operator-button').title = system.readiness?.status === 'failed' ? 'Resolve the pipeline health failures first' : '';
   $('#activate-operator-button').textContent = strategy?.status === 'active' ? 'Run strategy now' : 'Activate & run now';
@@ -797,18 +834,18 @@ function renderRoomTabs(room, view) {
 function switchView(view) {
   ui.currentView = view;
   const viewMeta = {
-    overview: ['STUDIO HOME', 'Know what happens next.'],
-    operator: ['CREATE FROM SCRATCH', 'Give Lumen the strategy.'],
+    overview: ['HOME', 'Home'],
+    operator: ['CREATE', 'Create'],
     clip: ['CLIP TO SHORTS', 'Turn a long video into Shorts.'],
     campaign: ['CLIP TO SHORTS', 'Build a campaign-ready video.'],
     templates: ['TEMPLATE MAKER', 'Repeatable formats, coming soon.'],
-    pipeline: ['LIBRARY & PUBLISH', 'From idea to published.'],
+    pipeline: ['LIBRARY', 'Library'],
     calendar: ['LIBRARY & PUBLISH', 'Plan before you generate.'],
     analytics: ['LIBRARY & PUBLISH', 'Turn results into the next move.'],
     readiness: ['PRODUCTION READINESS', 'Verify before autonomy runs.'],
     settings: ['CHANNEL GUARDRAILS', 'Make every agent sound like you.']
   };
-  const titles = { overview: 'Overview', pipeline: 'Content pipeline', clip: 'Quick clip', campaign: 'Campaign Clip Builder', templates: 'Template Maker', calendar: 'Calendar & ideas', operator: 'Niche & ideas', readiness: 'Pipeline health', analytics: 'Analytics', settings: 'Channel setup' };
+  const titles = {   overview: 'Home', pipeline: 'Library', clip: 'Clip', campaign: 'Campaign Clip Builder', templates: 'Template Maker', calendar: 'Calendar & ideas', operator: 'Create', readiness: 'Checks', analytics: 'Analytics', settings: 'Settings' };
   const [eyebrowText, titleText] = viewMeta[view] || viewMeta.overview;
   const eyebrow = $('#view-eyebrow');
   const title = $('#view-title');
@@ -820,6 +857,7 @@ function switchView(view) {
   const room = roomOfView(view);
   document.body.dataset.room = room;
   $$('.nav-item').forEach(item => item.classList.toggle('active', item.dataset.room === room));
+  $$('.header-view-button').forEach(item => item.classList.toggle('active', item.dataset.view === view));
   renderRoomTabs(room, view);
   $$('.view').forEach(item => item.classList.toggle('active', item.id === `${view}-view`));
   location.hash = view;
@@ -2027,8 +2065,7 @@ function moveGenerateWizard(delta) {
     ?.querySelector('input:not([type="file"]), select, textarea, button:not(.close-button)')
     ?.focus({ preventScroll: true });
 }
-$('#generate-button')?.addEventListener('click', openGenerateDialog);
-$('#overview-create-button').addEventListener('click', openGenerateDialog);
+$('#overview-create-button').addEventListener('click', () => switchView('operator'));
 $('#global-search-button')?.addEventListener('click', () => {
   const dialog = $('#global-search-dialog');
   const input = $('#global-search-input');
@@ -2061,6 +2098,13 @@ $('#niche-finder-form').addEventListener('submit', async event => {
   } finally {
     $('#loading').classList.remove('active');
   }
+});
+$('#create-make-video').addEventListener('click', () => {
+  const topicInput = $('#niche-finder-form [name="niche"]');
+  if (!topicInput.reportValidity()) return;
+  $('#generate-form [name="topic"]').value = topicInput.value.trim();
+  updateCreatePreview();
+  openGenerateDialog();
 });
 function updateCreatePreview() {
   const form = $('#generate-form');
