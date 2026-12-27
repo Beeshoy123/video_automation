@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs').promises;
 const express = require('express');
 const { PlatformExportService } = require('../utils/platform-export-service');
+const { cleanSettings } = require('../utils/settings-validation');
 
 function registerOperatorRoutes(context) {
   const platformExports = new PlatformExportService();
@@ -37,8 +38,7 @@ function registerOperatorRoutes(context) {
     resumeGenerationJob,
     startCampaignRenderJob,
     buildConfig,
-    migrateConfig,
-    SETTING_KEYS
+    migrateConfig
   } = context;
 
   const protect = requireAPIKey();
@@ -824,36 +824,9 @@ function registerOperatorRoutes(context) {
   });
 
   app.put('/api/settings', protect, async (req, res) => {
-    const allowed = ['approval_required', 'notification_enabled', 'channel_timezone', 'max_daily_posts', 'content_buffer_days'];
-    for (const key of allowed) {
-      if (req.body?.[key] !== undefined) await db.setSetting(key, String(req.body[key]));
-    }
-    const provider = req.body?.video_provider;
-    if (provider !== undefined) {
-      const supported = ['slideshow', 'auto', 'seedance', 'minimax_h3', 'google_omni', 'kling', 'wan'];
-      if (!supported.includes(provider)) return res.status(400).json({ error: 'Unsupported video provider' });
-      await db.setSetting('video_provider', provider);
-    }
-    const engine = req.body?.video_engine;
-    if (engine !== undefined) {
-      if (!['standard', 'faceless_stock', 'narrative_story'].includes(engine)) return res.status(400).json({ error: 'Unsupported video engine' });
-      await db.setSetting('video_engine', engine);
-    }
-    const mode = req.body?.video_generation_mode;
-    if (mode !== undefined) {
-      if (!['hybrid', 'slideshow'].includes(mode)) return res.status(400).json({ error: 'Unsupported video generation mode' });
-      await db.setSetting('video_generation_mode', mode);
-    }
-    if (req.body?.video_clip_duration !== undefined) {
-      const value = Number(req.body.video_clip_duration);
-      if (!Number.isInteger(value) || value < 3 || value > 30) return res.status(400).json({ error: 'Clip duration must be between 3 and 30 seconds' });
-      await db.setSetting('video_clip_duration', String(value));
-    }
-    if (req.body?.video_max_generated_seconds !== undefined) {
-      const value = Number(req.body.video_max_generated_seconds);
-      if (!Number.isInteger(value) || value < 0 || value > 600) return res.status(400).json({ error: 'Generated seconds cap must be between 0 and 600' });
-      await db.setSetting('video_max_generated_seconds', String(value));
-    }
+    // Validate everything first so a bad value never leaves half the settings saved.
+    const settings = cleanSettings(req.body);
+    for (const [key, value] of Object.entries(settings)) await db.setSetting(key, value);
     return res.json({ success: true, result: await db.getAllSettings() });
   });
 
@@ -882,14 +855,9 @@ function registerOperatorRoutes(context) {
         timezone: source.timezone,
         bannedTopics: source.bannedTopics || source.banned_topics
       });
+      const settings = cleanSettings(migrated.settings);
       await db.saveChannelProfile(profile);
-      const settings = migrated.settings;
-      if (settings.video_provider !== undefined && !['slideshow', 'auto', 'seedance', 'minimax_h3', 'google_omni', 'kling', 'wan'].includes(settings.video_provider)) throw new Error('Unsupported video provider');
-      if (settings.video_engine !== undefined && !['standard', 'faceless_stock', 'narrative_story'].includes(settings.video_engine)) throw new Error('Unsupported video engine');
-      if (settings.video_generation_mode !== undefined && !['hybrid', 'slideshow'].includes(settings.video_generation_mode)) throw new Error('Unsupported video generation mode');
-      for (const key of SETTING_KEYS) {
-        if (settings[key] !== undefined) await db.setSetting(key, String(settings[key]));
-      }
+      for (const [key, value] of Object.entries(settings)) await db.setSetting(key, value);
       return res.json({ success: true, result: { profile, settings: await db.getAllSettings(), secretsExcluded: true } });
     } catch (error) {
       return res.status(400).json({ success: false, error: error.message });

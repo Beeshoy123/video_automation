@@ -35,6 +35,7 @@ class SystemTest {
       { name: 'Research and Provenance Desk', test: () => this.testProvenanceDesk() },
       { name: 'Resumable Generation Checkpoints', test: () => this.testResumableGenerationCheckpoints() },
       { name: 'API Validation and Security', test: () => this.testAPIValidationAndSecurity() },
+      { name: 'Pause Button and Settings Safety', test: () => this.testPauseAndSettingsSafety() },
       { name: 'Publishing Safety', test: () => this.testPublishingSafety() },
       { name: 'Multi-Provider Credential Validation', test: () => this.testCredentialValidation() },
       { name: 'AI Text Service Token Compatibility', test: () => this.testAITextServiceTokenParams() },
@@ -1664,6 +1665,59 @@ class SystemTest {
     }
 
     this.logger.info('Resumable generation checkpoints test completed successfully');
+  }
+
+  // Boots through initialize(), so the order routes and scheduler are wired in is covered.
+  async testPauseAndSettingsSafety() {
+    const { YouTubeAutomationAgent } = require('./index');
+    const dbPath = path.join(require('os').tmpdir(), `pause-settings-${process.pid}.db`);
+    const originalInit = Database.prototype.initialize;
+    const originalValidate = CredentialManager.prototype.validateAll;
+    Database.prototype.initialize = function () {
+      this.dbPath = dbPath; // never touch the real database
+      return originalInit.call(this);
+    };
+    CredentialManager.prototype.validateAll = async () => true;
+
+    const agent = new YouTubeAutomationAgent();
+    agent.initializeAgents = async () => { agent.agents = { production: {}, publishing: {} }; };
+    agent.logCapabilitySummary = async () => ({});
+    let server;
+    try {
+      if (!await agent.initialize()) throw new Error('Agent did not initialize');
+      server = await new Promise(resolve => {
+        const running = agent.app.listen(0, '127.0.0.1', () => resolve(running));
+      });
+      const call = (method, route, body) => fetch(`http://127.0.0.1:${server.address().port}${route}`, {
+        method,
+        headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.API_KEY || '' },
+        body: body ? JSON.stringify(body) : undefined
+      });
+
+      const pause = await call('POST', '/api/automation/pause');
+      if (pause.status !== 200 || agent.scheduler.isEnabled) throw new Error('Pause did not stop the scheduler');
+      const resume = await call('POST', '/api/automation/resume');
+      if (resume.status !== 200 || !agent.scheduler.isEnabled) throw new Error('Resume did not restart the scheduler');
+
+      const before = await agent.db.getSetting('max_daily_posts');
+      const mixed = await call('PUT', '/api/settings', { max_daily_posts: 5, video_provider: 'nope' });
+      if (mixed.status !== 400 || await agent.db.getSetting('max_daily_posts') !== before) {
+        throw new Error('A rejected settings request was partly saved');
+      }
+      const malformed = await call('PUT', '/api/settings', { approval_required: { toString: 1 } });
+      if (malformed.status !== 400) throw new Error('A malformed setting was not rejected');
+
+      agent.db.markNotificationRead = async () => { throw new Error('simulated database failure'); };
+      const failure = await call('POST', '/api/notifications/1/read');
+      if (failure.status !== 500) throw new Error('A route error was not turned into a 500 reply');
+    } finally {
+      Database.prototype.initialize = originalInit;
+      CredentialManager.prototype.validateAll = originalValidate;
+      if (server) await new Promise(resolve => server.close(resolve));
+      if (agent.scheduler) await agent.scheduler.stopAutomation();
+      if (agent.db?.db) await new Promise(resolve => agent.db.db.close(resolve));
+      await require('fs').promises.rm(dbPath, { force: true });
+    }
   }
 
   async testAPIValidationAndSecurity() {

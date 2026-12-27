@@ -32,10 +32,11 @@ const { ShortsRepurposingService } = require('./utils/shorts-repurposing-service
 const { CampaignIntakeService } = require('./utils/campaign-intake-service');
 const { TaskManager } = require('./utils/task-manager');
 const { VoiceProviderRegistry } = require('./utils/voice-providers');
-const { SETTING_KEYS, migrateConfig, buildConfig } = require('./utils/config-schema');
+const { migrateConfig, buildConfig } = require('./utils/config-schema');
 const { registerOperatorRoutes } = require('./routes/operator-routes');
 const { registerClipRoutes } = require('./routes/clip-routes');
 const { QuickClipService } = require('./utils/quick-clip-service');
+const { catchAsyncErrors } = require('./utils/async-routes');
 const musicLibrary = require('./utils/music-library');
 const mediaLibrary = require('./utils/media-library');
 const { version } = require('./package.json');
@@ -131,9 +132,6 @@ class YouTubeAutomationAgent {
         await this.activation.markSetupReady(capabilities);
       }
       
-      // Setup API endpoints
-      this.setupAPI();
-      
       // Initialize scheduler
       this.logger.info('Setting up automation scheduler...');
       this.scheduler = new DailyAutomation(this.agents, this.db, {
@@ -146,6 +144,8 @@ class YouTubeAutomationAgent {
       }
       
       this.isInitialized = true;
+      // Set up the API last: the routes keep the scheduler and status they are given here.
+      this.setupAPI();
       this.logger.success('YouTube Automation Agent initialized successfully!');
       
       return true;
@@ -238,6 +238,7 @@ class YouTubeAutomationAgent {
     return validateChannelStrategy(body, current);
   }
   setupAPI() {
+    catchAsyncErrors(this.app);
     this.app.use(express.json({ limit: '1mb' }));
     this.app.use((req, res, next) => {
       const requestId = String(req.get('X-Request-Id') || crypto.randomUUID()).slice(0, 120);
@@ -457,6 +458,14 @@ class YouTubeAutomationAgent {
     });
 
     this.setupOperatorAPI();
+
+    // Last: turn any uncaught route error into a JSON reply instead of a crash.
+    this.app.use((error, req, res, next) => {
+      if (res.headersSent) return next(error);
+      const status = error.status || 500;
+      if (status >= 500) this.logger.error(`${req.method} ${req.path} failed:`, error);
+      return res.status(status).json({ success: false, error: error.message });
+    });
   }
 
   setupOperatorAPI() {
@@ -494,8 +503,7 @@ class YouTubeAutomationAgent {
       resumeGenerationJob: this.resumeGenerationJob.bind(this),
       startCampaignRenderJob: this.startCampaignRenderJob.bind(this),
       buildConfig,
-      migrateConfig,
-      SETTING_KEYS
+      migrateConfig
     });
   }
 
