@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { youtubeUrl, downloadArgs } = require('../utils/link-import');
+const { youtubeUrl, downloadArgs, friendlyError } = require('../utils/link-import');
 const { QuickClipService } = require('../utils/quick-clip-service');
 const { getFFmpegPath } = require('../utils/ffmpeg');
 
@@ -30,6 +30,18 @@ test('the link is passed after the end of options', () => {
   const args = downloadArgs(canonical, 'folder', { maxBytes: 100 });
   assert.deepEqual(args.slice(-2), ['--', canonical]);
   assert.ok(args.includes('--no-playlist'));
+});
+
+test('only real sign-in problems ask for a sign-in', () => {
+  for (const reason of [
+    'Private video. Sign in if you have been granted access', 'Sign in to confirm your age',
+    'This video is age-restricted', 'Join this channel to get access to members-only content'
+  ]) assert.match(friendlyError(`ERROR: [youtube] x: ${reason}`), /wants a sign-in/, reason);
+  // "page" and "message" contain "age"; they are not age restrictions.
+  for (const reason of [
+    'Unable to download webpage: HTTP Error 403: Forbidden', 'Unable to download API page: timed out',
+    'Video unavailable. See the error message'
+  ]) assert.match(friendlyError(`ERROR: [youtube] x: ${reason}`), /download failed/, reason);
 });
 
 // A stand-in downloader, so the tests never touch the network.
