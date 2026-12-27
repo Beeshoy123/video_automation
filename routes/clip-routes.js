@@ -3,12 +3,19 @@
 const crypto = require('crypto');
 const path = require('path');
 const { TaskManager } = require('../utils/task-manager');
+const { youtubeUrl } = require('../utils/link-import');
 
 function registerClipRoutes({ app, quickClips, requireAPIKey }) {
   const protect = requireAPIKey();
   const jobs = new Map();
   // One render at a time keeps the computer usable.
   const renders = new TaskManager({ maxConcurrent: 1, maxQueued: 20 });
+  // Downloads queue separately so a slow link never blocks a render.
+  const imports = new TaskManager({ maxConcurrent: 1, maxQueued: 3 });
+  const track = job => {
+    jobs.set(job.id, job);
+    while (jobs.size > 100) jobs.delete(jobs.keys().next().value);
+  };
   const fail = (res, error) => res.status(error.status || 500).json({ success: false, error: error.message });
   const handle = action => async (req, res) => {
     try { await action(req, res); } catch (error) { if (!res.headersSent) fail(res, error); }
@@ -28,6 +35,22 @@ function registerClipRoutes({ app, quickClips, requireAPIKey }) {
       req.resume();
       throw error;
     }
+  }));
+
+  app.post('/api/clips/sources/link', protect, handle(async (req, res) => {
+    const url = youtubeUrl(req.body?.url); // reject bad links before queueing
+    if (!imports.canAccept()) return fail(res, Object.assign(new Error('Too many downloads are waiting. Try again shortly.'), { status: 429 }));
+    const job = { id: `clipjob_${crypto.randomUUID()}`, status: 'queued', progress: 0 };
+    const task = imports.submit(job.id, async () => {
+      job.status = 'downloading';
+      return quickClips.importLink(url, { onProgress: progress => { job.progress = progress; } });
+    });
+    track(job);
+    task.then(
+      source => Object.assign(job, { status: 'done', progress: 100, sourceId: source.id }),
+      error => Object.assign(job, { status: 'failed', error: error.message })
+    );
+    return res.status(202).json({ success: true, job });
   }));
 
   app.get('/api/clips/sources/:sourceId/video', handle(async (req, res) => sendMedia(res, await quickClips.sourcePath(req.params.sourceId))));
@@ -50,8 +73,7 @@ function registerClipRoutes({ app, quickClips, requireAPIKey }) {
       job.status = 'rendering';
       return quickClips.render(sourceId, req.body || {}, { onProgress: progress => { job.progress = progress; } });
     });
-    jobs.set(job.id, job);
-    while (jobs.size > 100) jobs.delete(jobs.keys().next().value);
+    track(job);
     task.then(
       result => Object.assign(job, { status: 'done', progress: 100, result }),
       error => Object.assign(job, { status: 'failed', error: error.message })
@@ -61,7 +83,7 @@ function registerClipRoutes({ app, quickClips, requireAPIKey }) {
 
   app.get('/api/clips/jobs/:jobId', (req, res) => {
     const job = jobs.get(req.params.jobId);
-    return job ? res.json({ job }) : res.status(404).json({ error: 'Render job not found' });
+    return job ? res.json({ job }) : res.status(404).json({ error: 'Job not found' });
   });
 
   app.get('/api/clips/sources/:sourceId/clips/:file', handle(async (req, res) => {

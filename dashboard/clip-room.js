@@ -117,6 +117,40 @@
     request.send(file);
   }
 
+  // ----- YouTube link -----
+  async function importLink() {
+    const input = q('#qc-link');
+    const button = q('#qc-link-get');
+    const bar = q('#qc-link-bar');
+    const url = input.value.trim();
+    if (!url || button.disabled) return;
+    button.disabled = true;
+    input.disabled = true;
+    q('#qc-link-progress').classList.remove('hidden');
+    try {
+      let { job } = await api('/api/clips/sources/link', { method: 'POST', body: JSON.stringify({ url }) });
+      while (job.status === 'queued' || job.status === 'downloading') {
+        button.textContent = job.status === 'queued' ? 'Waiting…' : `${job.progress}%`;
+        bar.style.width = `${job.progress}%`;
+        await new Promise(resolve => setTimeout(resolve, 700));
+        ({ job } = await api(`/api/clips/jobs/${encodeURIComponent(job.id)}`));
+      }
+      if (job.status !== 'done') throw new Error(job.error || 'Download failed');
+      input.value = '';
+      showToast('Video added. Finding loud moments…');
+      await loadSources(job.sourceId);
+      await analyze();
+    } catch (error) {
+      fail(error);
+    } finally {
+      button.disabled = false;
+      input.disabled = false;
+      button.textContent = 'Get video';
+      bar.style.width = '0';
+      q('#qc-link-progress').classList.add('hidden');
+    }
+  }
+
   // ----- moments -----
   async function analyze() {
     const source = state.source;
@@ -402,6 +436,10 @@
     if (!file) return;
     if (!/\.(mp4|mov|m4v|webm)$/i.test(file.name)) return fail(new Error('Choose an MP4, MOV, M4V, or WebM video.'));
     upload(file);
+  });
+  q('#qc-link-form').addEventListener('submit', event => {
+    event.preventDefault();
+    importLink();
   });
   q('#qc-file').addEventListener('change', event => { if (event.target.files[0]) upload(event.target.files[0]); });
   q('#qc-source').addEventListener('change', event => selectSource(state.sources.find(source => source.id === event.target.value) || null));

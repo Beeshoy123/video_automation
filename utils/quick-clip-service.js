@@ -10,6 +10,7 @@ const { Transform } = require('stream');
 const { getFFmpegPath, probeMedia } = require('./ffmpeg');
 const { buildAss, CAPTION_STYLES } = require('./clip-captions');
 const geometry = require('../dashboard/clip-geometry');
+const linkImport = require('./link-import');
 
 const EXTENSIONS = ['.mp4', '.mov', '.m4v', '.webm'];
 const SOURCE_ID = /^src_[0-9a-f]{32}$/;
@@ -70,6 +71,7 @@ class QuickClipService {
     this.root = path.resolve(rootDir, 'data', 'clips');
     this.fontsDir = path.resolve(__dirname, '..', 'dashboard', 'fonts');
     this.maxUploadBytes = Number(options.maxUploadBytes || Number(process.env.MAX_CLIP_UPLOAD_GB || 4) * 1024 ** 3);
+    this.downloader = options.downloader; // defaults to yt-dlp
   }
 
   ffmpegPath() {
@@ -87,9 +89,7 @@ class QuickClipService {
     const name = path.basename(String(filename || '').replaceAll('\\', '/')).slice(0, 180);
     const extension = path.extname(name).toLowerCase();
     if (!EXTENSIONS.includes(extension)) throw invalid('Use an MP4, MOV, M4V or WebM video');
-    const id = `src_${crypto.randomUUID().replaceAll('-', '')}`;
-    const folder = this.folder(id);
-    await fs.promises.mkdir(folder, { recursive: true });
+    const { id, folder } = await this.newFolder();
     const filePath = path.join(folder, `source${extension}`);
     try {
       let bytes = 0;
@@ -103,16 +103,45 @@ class QuickClipService {
       // Written straight to disk, so a large video is never held in memory.
       await pipeline(stream, counter, fs.createWriteStream(filePath));
       if (!bytes) throw invalid('The uploaded file is empty');
-      const media = await this.probe(filePath);
-      if (!media.video) throw invalid('That file has no video picture');
-      if (!(media.duration >= MIN_SECONDS)) throw invalid(`The video must be at least ${MIN_SECONDS} seconds long`);
-      const source = { id, name, file: `source${extension}`, sizeBytes: bytes, duration: media.duration, width: media.width, height: media.height, hasAudio: media.audio, createdAt: new Date().toISOString() };
-      await fs.promises.writeFile(path.join(folder, 'source.json'), JSON.stringify(source, null, 2));
-      return source;
+      return await this.register(id, name, `source${extension}`, bytes);
     } catch (error) {
       await fs.promises.rm(folder, { recursive: true, force: true });
       throw error;
     }
+  }
+
+  async importLink(link, { onProgress } = {}) {
+    const url = linkImport.youtubeUrl(link);
+    const { id, folder } = await this.newFolder();
+    try {
+      const { title } = await linkImport.download(url, folder, { command: this.downloader, maxBytes: this.maxUploadBytes, ffmpegPath: this.ffmpegPath(), onProgress });
+      const file = (await fs.promises.readdir(folder)).find(entry => EXTENSIONS.some(extension => entry === `source${extension}`));
+      if (!file) throw invalid('Nothing was downloaded. Live streams and videos over the size limit are skipped.');
+      const { size } = await fs.promises.stat(path.join(folder, file));
+      if (size > this.maxUploadBytes) throw invalid('The video is larger than the upload limit (MAX_CLIP_UPLOAD_GB)', 413);
+      return await this.register(id, (title || 'YouTube video').slice(0, 180), file, size);
+    } catch (error) {
+      await fs.promises.rm(folder, { recursive: true, force: true });
+      throw error;
+    }
+  }
+
+  async newFolder() {
+    const id = `src_${crypto.randomUUID().replaceAll('-', '')}`;
+    const folder = this.folder(id);
+    await fs.promises.mkdir(folder, { recursive: true });
+    return { id, folder };
+  }
+
+  // Shared by upload and link import: check the file is usable, then list it.
+  async register(id, name, file, sizeBytes) {
+    const folder = this.folder(id);
+    const media = await this.probe(path.join(folder, file));
+    if (!media.video) throw invalid('That file has no video picture');
+    if (!(media.duration >= MIN_SECONDS)) throw invalid(`The video must be at least ${MIN_SECONDS} seconds long`);
+    const source = { id, name, file, sizeBytes, duration: media.duration, width: media.width, height: media.height, hasAudio: media.audio, createdAt: new Date().toISOString() };
+    await fs.promises.writeFile(path.join(folder, 'source.json'), JSON.stringify(source, null, 2));
+    return source;
   }
 
   probe(filePath) {

@@ -6,7 +6,7 @@ Turn a long video into vertical 1080×1920 MP4 Shorts on your own computer. No A
 
 ```mermaid
 flowchart LR
-  A[Upload video] --> B[Find loud moments] --> C[Trim] --> D[Frame] --> E[Captions] --> F[Render MP4]
+  A[Upload or YouTube link] --> B[Find loud moments] --> C[Trim] --> D[Frame] --> E[Captions] --> F[Render MP4]
 ```
 
 ## Use it
@@ -14,6 +14,15 @@ flowchart LR
 1. Run `npm install`, then `npm start`.
 2. Open `http://localhost:3456` and click **Clip** in the sidebar.
 3. Add a video, pick a moment, adjust, then click **Render MP4**.
+
+## YouTube links
+
+Paste a link to one video under **Add video**. The app downloads it to your computer, then treats it like an upload.
+
+- Install yt-dlp once. On Windows: `winget install yt-dlp.yt-dlp`, then restart the terminal and the app. Set `YTDLP_PATH` if it is somewhere unusual.
+- Picks up to 1080p. Playlists and live streams are not downloaded. Private or sign-in-only videos fail.
+- YouTube changes often. If links stop working, run `winget upgrade yt-dlp.yt-dlp`.
+- YouTube's terms restrict downloading. Only use your own videos, or ones you have permission to clip.
 
 ## Controls
 
@@ -40,10 +49,11 @@ flowchart LR
 | File | Job |
 |---|---|
 | `utils/quick-clip-service.js` | Uploads, loudness analysis, rendering |
+| `utils/link-import.js` | YouTube link download (yt-dlp) |
 | `utils/clip-captions.js` | Captions, banner and channel tag |
 | `routes/clip-routes.js` | `/api/clips/*` endpoints and the render queue |
 | `dashboard/clip-room.js`, `clip-room.css` | The Clip room screen |
 | `dashboard/clip-geometry.js` | Framing math shared by preview and export |
-| `test/quick-clip.test.js` | Tests |
+| `test/quick-clip.test.js`, `test/link-import.test.js` | Tests |
 
 Uploads and rendered clips are stored in `data/clips/`, which Git ignores.

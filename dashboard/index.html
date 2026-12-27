@@ -267,6 +267,12 @@
                 <input id="qc-file" type="file" accept=".mp4,.mov,.m4v,.webm,video/mp4,video/webm,video/quicktime">
               </label>
               <div id="qc-upload-progress" class="qc-progress hidden"><i id="qc-upload-bar"></i></div>
+              <form id="qc-link-form" class="qc-link">
+                <label for="qc-link">Or paste a YouTube link</label>
+                <div class="qc-link-row"><input id="qc-link" type="text" inputmode="url" autocomplete="off" placeholder="https://youtu.be/..." required><button id="qc-link-get" type="submit" class="button secondary">Get video</button></div>
+                <small>Only your own videos, or ones you have permission to clip.</small>
+              </form>
+              <div id="qc-link-progress" class="qc-progress hidden"><i id="qc-link-bar"></i></div>
               <div class="qc-source-controls hidden">
                 <label><span>Your videos</span><select id="qc-source"></select></label>
                 <button id="qc-delete" type="button" class="text-button danger-text">Delete this video</button>
