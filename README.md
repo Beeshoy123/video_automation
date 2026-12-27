@@ -1,4 +1,4 @@
-# AgentTube - ECGHuNZSECqTXabaLjkVrTEnguiNZLkKF1qi8oBGpump
+# Video Automation Studio
 
 **The open-source AI agent that runs a YouTube channel end to end.**
 
@@ -19,7 +19,7 @@ Research topics → write scripts → generate narration and visuals → assembl
 
 The app listens on `127.0.0.1` only (this computer). Set `HOST` to change that. Docker sets `0.0.0.0`.
 
-## What's new on master
+## What's new
 
 The latest build expands AgentTube from evidence-first long-form production into a repairable, provider-flexible, multi-format channel workflow:
 
@@ -548,14 +548,18 @@ const contentTypes = {
 ## Project Structure
 
 ```
-youtube-automation-agent/
+video_automation/
 ├── agents/          # one file per agent
 ├── config/          # credentials, example configs
+├── dashboard/       # the browser app, including the Clip room
 ├── database/        # SQLite schema and access layer
 ├── data/            # generated content and assets
+├── docs/            # architecture, Clip room guide, studio plan
+├── routes/          # API route groups (clips, operator)
 ├── schedules/       # cron-based automation
-├── utils/           # AI services, autonomous operator, logging, credential management
-├── .github/         # CI workflow (lint + tests on every push/PR)
+├── test/            # unit tests
+├── utils/           # engines: AI, voice, FFmpeg, clipping, logging
+├── .github/         # CI workflow (lint + tests)
 └── index.js         # Express server + agent initialization
 ```
 
@@ -602,8 +606,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for ground rules (short version: one focu
 4. Submit a PR
 
 ```bash
-git clone <your-fork>
-cd youtube-automation-agent
+git clone https://github.com/Beeshoy123/video_automation.git
+cd video_automation
 npm install
 npm run lint   # must pass — CI runs this on every PR
 npm test

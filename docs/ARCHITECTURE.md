@@ -16,6 +16,23 @@ This project is structured around a durable pipeline:
 
 That means the architecture is a full app, not just a Shorts renderer.
 
+## Rooms and engines
+
+The dashboard is organized by what you want to make. The code underneath is shared engines.
+
+```mermaid
+flowchart LR
+  R1[Create from Scratch] --> S[Script and SEO]
+  R1 --> M[Media and Voice]
+  R1 --> F[FFmpeg and Cut]
+  R2[Clip to Shorts] --> F
+  R4[Library and Publish] --> D[Storage and Gate]
+  R4 --> Y[YouTube and Data]
+```
+
+Template Maker (room 3) is not built yet. Each code file has a header naming its engine or room.
+Clip to Shorts is described in [CLIP_ROOM.md](CLIP_ROOM.md).
+
 ## Main architectural layers
 
 ### 1. App bootstrap
@@ -72,6 +89,8 @@ Shared logic lives in `utils/`:
 - `video-providers.js`
 - `faceless-stock-engine.js`
 - `shorts-repurposing-service.js`
+- `quick-clip-service.js`
+- `clip-captions.js`
 - `scene-repair-service.js`
 - `production-readiness-service.js`
 - `generation-recovery-service.js`
@@ -87,7 +106,11 @@ Frontend assets live under `dashboard/`:
 
 - `index.html`
 - `app.js`
+- `enhance.js`
 - `styles.css`
+- `clip-room.js`, `clip-room.css`, `clip-geometry.js`
+
+API route groups live under `routes/` (`clip-routes.js`, `operator-routes.js`).
 
 The dashboard is the operator console for pipeline reviews, jobs, settings, and generated assets.
 
