@@ -1,11 +1,17 @@
 // ENGINE: FFmpeg & Cut · used by: Clip to Shorts
 // Builds the ASS subtitle file for a quick clip: captions, top banner and channel tag.
 
-const FONT = 'Be Vietnam Pro';
+const { FONTS, RIGHT_TO_LEFT, fontFor } = require('../dashboard/clip-geometry');
+
+const FONT = FONTS.latin.name;
 // libass sizes a font by its line box; this turns an on-screen pixel size into an ASS size.
-const FONT_BOX = 1.526;
+const FONT_BOX = FONTS.latin.box;
+// Arabic gets its own bundled font, so it is the same size on every computer and in the preview.
+const fontTag = (text, size) => {
+  const font = fontFor(text);
+  return font === FONTS.latin ? '' : `{\\fn${font.name}\\fs${Math.round(size * font.box)}}`;
+};
 const CAPTION_STYLES = ['pop', 'pill', 'outline', 'neon'];
-const RIGHT_TO_LEFT = /[\u0590-\u08FF\uFB1D-\uFEFC]/;
 
 const assTime = seconds => {
   const total = Math.max(0, Math.round(seconds * 100));
@@ -52,7 +58,7 @@ function buildAss({ captions = [], startSeconds = 0, duration, captionStyle = 'p
     const words = caption.text.split(' ');
     // Word-by-word highlight breaks right-to-left shaping, so those lines stay whole.
     if (captionStyle !== 'pop' || RIGHT_TO_LEFT.test(caption.text)) {
-      add(caption.start, caption.end, 'Caption', position + caption.text);
+      add(caption.start, caption.end, 'Caption', position + fontTag(caption.text, captionSize) + caption.text);
       continue;
     }
     const step = (caption.end - caption.start) / words.length;
@@ -61,8 +67,10 @@ function buildAss({ captions = [], startSeconds = 0, duration, captionStyle = 'p
       add(caption.start + active * step, caption.start + (active + 1) * step, 'Caption', position + line);
     });
   }
-  if (assText(banner)) add(0, duration, 'Banner', assText(banner).toUpperCase());
-  if (assText(watermark)) add(0, duration, 'Tag', assText(watermark));
+  const title = assText(banner).toUpperCase();
+  const tag = assText(watermark);
+  if (title) add(0, duration, 'Banner', fontTag(title, 44) + title);
+  if (tag) add(0, duration, 'Tag', fontTag(tag, 32) + tag);
 
   return [
     '[Script Info]', 'ScriptType: v4.00+', 'PlayResX: 1080', 'PlayResY: 1920', 'WrapStyle: 1', 'ScaledBorderAndShadow: yes', '',

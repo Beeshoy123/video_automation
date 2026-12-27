@@ -39,6 +39,8 @@ Paste a link to one video under **Add video**. The app downloads it to your comp
 
 - Moments are ranked by **loudness only**, not by what is said.
 - Captions are typed or pasted. There is no speech-to-text.
+- Captions stay at their place in the source video. Pick another moment and the app warns you and offers to move them.
+- Your moments, captions and style are remembered in this browser only.
 - No music and no face tracking.
 - Finished clips are downloaded from the Clip room. They do not appear in Library yet.
 - There are no rights checks here. Only clip video you have the right to use.

@@ -98,3 +98,31 @@ test('upload, find a moment and render a vertical MP4 through the API', { timeou
   assert.deepEqual([output.width, output.height, output.audio], [1080, 1920, true]);
   assert.ok(Math.abs(output.duration - 5) < 0.2);
 });
+
+test('Arabic text is exported in the bundled font, Latin text is not changed', () => {
+  const arabic = buildAss({ duration: 5, captionSize: 68, captions: [{ start: 0, end: 2, text: 'مرحبا' }], banner: 'أهلا' });
+  assert.equal(arabic.split('{\\fnNoto Sans Arabic').length, 3);
+  assert.ok(!buildAss({ duration: 5, captions: [{ start: 0, end: 2, text: 'hello' }], banner: 'Hi' }).includes('\\fn'));
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'dashboard', 'fonts', geometry.FONTS.arabic.file)));
+});
+
+test('a clip is only listed once it is finished', { timeout: 60000 }, async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'quick-clip-part-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const input = path.join(root, 'in.mp4');
+  execFileSync(ffmpeg, ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30', '-t', '6', '-c:v', 'libx264', '-preset', 'ultrafast', input]);
+  const quickClips = new QuickClipService(root);
+  const source = await quickClips.saveUpload(Readable.from(fs.readFileSync(input)), 'in.mp4');
+  const leftover = path.join(quickClips.folder(source.id), 'clip-1-abcdef.part.mp4');
+  fs.writeFileSync(leftover, 'cut off');
+  const run = quickClips.run.bind(quickClips);
+  let during;
+  quickClips.run = async (args, options) => {
+    await run(args, options);
+    during = await quickClips.listClips(source.id); // the file is written but not yet renamed
+  };
+  const result = await quickClips.render(source.id, { start: 0, duration: 5 });
+  assert.deepEqual(during, []);
+  assert.deepEqual(await quickClips.listClips(source.id), [result.file]);
+  assert.ok(!fs.existsSync(leftover), 'files from an interrupted render are cleared');
+});

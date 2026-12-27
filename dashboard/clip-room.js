@@ -15,7 +15,56 @@
 
   const MIN_SECONDS = 5;
   const MAX_SECONDS = 60;
-  const state = { sources: [], source: null, suggestions: [], waveform: [], start: 0, length: 30, layout: 'fill', captions: [], localUrls: new Map(), busy: false, drawing: false };
+  const state = { sources: [], source: null, suggestions: [], waveform: [], start: 0, length: 30, layout: 'fill', captions: [], localUrls: new Map(), busy: false, drawing: false, analysis: 0 };
+
+  // ----- remembered work (this browser only) -----
+  const STORE = 'clipRoom.v1';
+  const STYLE_FIELDS = ['#qc-pan', '#qc-zoom', '#qc-banner', '#qc-watermark', '#qc-style', '#qc-size', '#qc-y', '#qc-length', '#qc-max'];
+  // Storage can be blocked or full. The room still works, it just forgets.
+  const recall = key => {
+    try { return JSON.parse(localStorage.getItem(`${STORE}.${key}`)); } catch (_error) { return null; }
+  };
+  const remember = (key, value) => {
+    try {
+      if (value === null) localStorage.removeItem(`${STORE}.${key}`);
+      else localStorage.setItem(`${STORE}.${key}`, JSON.stringify(value));
+    } catch (_error) { /* storage unavailable */ }
+  };
+
+  function save() {
+    remember('style', {
+      layout: state.layout,
+      bar: q('#qc-bar').checked,
+      safe: q('#qc-safe-toggle').checked,
+      fields: Object.fromEntries(STYLE_FIELDS.map(id => [id, q(id).value]))
+    });
+    const source = state.source;
+    if (!source) return;
+    remember('last', source.id);
+    remember(`video.${source.id}`, {
+      start: state.start,
+      length: state.length,
+      captions: state.captions,
+      script: q('#qc-script').value,
+      suggestions: state.suggestions,
+      waveform: state.waveform
+    });
+  }
+
+  function showLayout() {
+    root.querySelectorAll('[data-qc-layout]').forEach(item => item.classList.toggle('active', item.dataset.qcLayout === state.layout));
+  }
+
+  function restoreStyle() {
+    const saved = recall('style');
+    if (!saved) return;
+    if (clipGeometry.LAYOUTS.includes(saved.layout)) state.layout = saved.layout;
+    for (const id of STYLE_FIELDS) if (typeof saved.fields?.[id] === 'string') q(id).value = saved.fields[id];
+    q('#qc-bar').checked = Boolean(saved.bar);
+    q('#qc-safe-toggle').checked = Boolean(saved.safe);
+    q('.qc-safe').classList.toggle('hidden', !saved.safe);
+    showLayout();
+  }
 
   const fmt = seconds => {
     const value = Math.max(0, Number(seconds) || 0);
@@ -45,7 +94,7 @@
   async function loadSources(selectId) {
     const { sources } = await api('/api/clips/sources');
     state.sources = sources;
-    const wanted = selectId || state.source?.id || sources[0]?.id;
+    const wanted = selectId || state.source?.id || recall('last') || sources[0]?.id;
     q('#qc-source').innerHTML = sources.length
       ? sources.map(source => `<option value="${escapeHTML(source.id)}">${escapeHTML(source.name)} · ${fmt(source.duration)}</option>`).join('')
       : '<option value="">No videos yet</option>';
@@ -63,6 +112,18 @@
     state.captions = [];
     state.start = 0;
     state.length = source ? Math.min(Number(q('#qc-length').value), source.duration, MAX_SECONDS) : 30;
+    state.analysis += 1; // drops a "loud moments" reply meant for the previous video
+    const saved = source ? recall(`video.${source.id}`) : null;
+    q('#qc-script').value = saved?.script || '';
+    if (saved) {
+      state.captions = Array.isArray(saved.captions) ? saved.captions : [];
+      state.suggestions = Array.isArray(saved.suggestions) ? saved.suggestions : [];
+      state.waveform = Array.isArray(saved.waveform) ? saved.waveform : [];
+      state.length = clamp(Number(saved.length) || state.length, Math.min(MIN_SECONDS, source.duration), Math.min(MAX_SECONDS, source.duration));
+      state.start = clamp(Number(saved.start) || 0, 0, Math.max(0, source.duration - state.length));
+    }
+    q('#qc-suggestions').classList.remove('hidden');
+    q('#qc-analyze').textContent = 'Find loud moments';
     q('#qc-empty').classList.toggle('hidden', Boolean(source));
     q('#qc-empty').textContent = source ? '' : 'Add a video to start.';
     q('.qc-source-controls').classList.toggle('hidden', !source);
@@ -152,24 +213,32 @@
   }
 
   // ----- moments -----
-  async function analyze() {
+  async function analyze({ keepSelection = false } = {}) {
     const source = state.source;
     if (!source) return;
+    state.analysis += 1;
+    const request = state.analysis;
+    // Old suggestions have the old length, so hide them until the new ones arrive.
+    q('#qc-suggestions').classList.toggle('hidden', keepSelection);
     const button = q('#qc-analyze');
     button.disabled = true;
     button.textContent = 'Listening…';
     try {
       const result = await api(`${sourceUrl(source.id)}/analyze`, { method: 'POST', body: JSON.stringify({ clipSeconds: Number(q('#qc-length').value), maxClips: Number(q('#qc-max').value) }) });
-      if (state.source?.id !== source.id) return;
+      if (request !== state.analysis) return;
       state.suggestions = result.suggestions;
       state.waveform = result.waveform;
       if (result.note) showToast(result.note, 'error');
       renderSuggestions();
-      if (result.suggestions.length) choose(result.suggestions[0]);
+      if (result.suggestions.length && !keepSelection) choose(result.suggestions[0]);
       else drawWave();
+      save();
     } finally {
-      button.disabled = !state.source;
-      button.textContent = 'Find loud moments';
+      if (request === state.analysis) {
+        button.disabled = !state.source;
+        button.textContent = 'Find loud moments';
+        q('#qc-suggestions').classList.remove('hidden');
+      }
     }
   }
 
@@ -202,6 +271,39 @@
     q('#qc-start').value = round1(state.start);
     q('#qc-duration').value = round1(state.length);
     drawWave();
+    updateCaptionWarning();
+  }
+
+  // Captions keep their place in the source video, so a new moment can leave them behind.
+  function captionReach() {
+    const written = state.captions.filter(caption => caption.text.trim());
+    const end = state.start + state.length;
+    const outside = state.source ? written.filter(caption => caption.end <= state.start + 0.05 || caption.start >= end - 0.05) : [];
+    return { written, outside };
+  }
+
+  function updateCaptionWarning() {
+    const { written, outside } = captionReach();
+    const all = outside.length > 0 && outside.length === written.length;
+    q('#qc-caption-warning').classList.toggle('hidden', !outside.length);
+    q('#qc-move-captions').classList.toggle('hidden', !all);
+    q('#qc-caption-warning span').textContent = all
+      ? 'Your captions belong to a different moment, so this clip has none.'
+      : `${outside.length} of ${written.length} caption lines are outside this clip and won't show.`;
+  }
+
+  function moveCaptions() {
+    const { written } = captionReach();
+    if (!written.length) return;
+    const first = Math.min(...written.map(caption => caption.start));
+    const span = Math.max(...written.map(caption => caption.end)) - first;
+    const scale = span > state.length ? state.length / span : 1;
+    state.captions = state.captions.map(caption => ({
+      ...caption,
+      start: state.start + (caption.start - first) * scale,
+      end: state.start + (caption.end - first) * scale
+    }));
+    renderCaptions();
   }
 
   function seek(time) {
@@ -228,6 +330,8 @@
   }
 
   // ----- preview (sizes are half of the 1080x1920 render) -----
+  const previewFont = (font, size) => `700 ${size}px "${font.preview}", sans-serif`;
+
   function wrap(text, maxWidth) {
     const lines = [];
     let line = '';
@@ -261,15 +365,16 @@
     const caption = options.captions.find(item => time >= item.start && time < item.end);
     if (!caption) return;
     const size = options.captionSize / 2;
-    const lineHeight = size * 1.526;
     const text = caption.text.trim().toUpperCase();
-    paint.font = `700 ${size}px "Be Vietnam Pro", sans-serif`;
+    const font = clipGeometry.fontFor(text);
+    const lineHeight = size * font.box;
+    paint.font = previewFont(font, size);
     const lines = wrap(text, (1080 - 152) / 2);
     // The export centres the line box on this height, so its capital letters sit a little lower.
-    const capDrop = size * 0.25;
+    const capDrop = size * font.drop;
     const top = canvas.height * options.captionY / 100 - (lines.length - 1) * lineHeight / 2 + capDrop;
     const words = text.split(/\s+/);
-    const rightToLeft = /[\u0590-\u08FF\uFB1D-\uFEFC]/.test(text);
+    const rightToLeft = clipGeometry.RIGHT_TO_LEFT.test(text);
     const active = Math.floor((time - caption.start) / (caption.end - caption.start) * words.length);
     let wordIndex = 0;
     paint.lineJoin = 'round';
@@ -304,6 +409,22 @@
     });
   }
 
+  // Wraps and boxes each line the way the export does.
+  function drawBanner(banner) {
+    const text = banner.toUpperCase();
+    const font = clipGeometry.fontFor(text);
+    const lineHeight = 22 * font.box;
+    paint.font = previewFont(font, 22);
+    const lines = wrap(text, (1080 - 152) / 2);
+    paint.fillStyle = '#ff3b5c';
+    lines.forEach((line, row) => {
+      const width = paint.measureText(line).width;
+      paint.fillRect((canvas.width - width) / 2 - 10, 45 + row * lineHeight, width + 20, lineHeight + 20);
+    });
+    paint.fillStyle = '#fff';
+    lines.forEach((line, row) => paint.fillText(line, canvas.width / 2, 55 + row * lineHeight + lineHeight / 2 + 22 * font.drop * 0.4));
+  }
+
   function drawFrame() {
     const options = settings();
     paint.fillStyle = '#000';
@@ -313,17 +434,9 @@
     drawPicture(options);
     const time = video.currentTime;
     drawCaption(options, time);
-    if (options.banner) {
-      paint.font = '700 22px "Be Vietnam Pro", sans-serif';
-      const text = options.banner.toUpperCase();
-      const width = Math.min(canvas.width - 40, paint.measureText(text).width + 20);
-      paint.fillStyle = '#ff3b5c';
-      paint.fillRect((canvas.width - width) / 2, 45, width, 54);
-      paint.fillStyle = '#fff';
-      paint.fillText(text, canvas.width / 2, 72, width - 20);
-    }
+    if (options.banner) drawBanner(options.banner);
     if (options.watermark) {
-      paint.font = '700 16px "Be Vietnam Pro", sans-serif';
+      paint.font = previewFont(clipGeometry.fontFor(options.watermark), 16);
       paint.fillStyle = 'rgba(255,255,255,.7)';
       paint.fillText(options.watermark, canvas.width / 2, 913);
     }
@@ -355,6 +468,7 @@
       <input type="number" step="0.1" min="0" aria-label="End second" data-qc-field="end" value="${round1(caption.end)}">
       <input type="text" maxlength="200" aria-label="Caption text" data-qc-field="text" value="${escapeHTML(caption.text)}" placeholder="Words">
       <button type="button" class="text-button danger-text" data-qc-remove aria-label="Remove caption">×</button></div>`).join('');
+    updateCaptionWarning();
   }
 
   function addCaption() {
@@ -383,19 +497,46 @@
   async function renderClip() {
     const source = state.source;
     if (!source || state.busy) return;
+    const lost = captionReach().outside.length;
+    if (lost && !confirm(`${lost} caption line(s) are outside this clip and won't appear. Make the clip anyway?`)) return;
+    await followRender(async () => {
+      const { job } = await api(`${sourceUrl(source.id)}/render`, { method: 'POST', body: JSON.stringify({ ...settings(), start: state.start, duration: state.length }) });
+      remember('job', job.id);
+      return job;
+    });
+  }
+
+  // A clip still being made when the page was refreshed: pick its progress back up.
+  async function resumeRender() {
+    const id = recall('job');
+    if (!id || state.busy) return;
+    await followRender(async () => {
+      try {
+        return (await api(`/api/clips/jobs/${encodeURIComponent(id)}`)).job;
+      } catch (_error) {
+        remember('job', null); // the app was restarted, so the job is gone
+        return null;
+      }
+    });
+  }
+
+  async function followRender(begin) {
     state.busy = true;
     const button = q('#qc-render');
     const bar = q('#qc-render-bar');
     button.disabled = true;
     q('#qc-render-progress').classList.remove('hidden');
     try {
-      let { job } = await api(`${sourceUrl(source.id)}/render`, { method: 'POST', body: JSON.stringify({ ...settings(), start: state.start, duration: state.length }) });
+      let job = await begin();
+      if (!job) return;
       while (job.status === 'queued' || job.status === 'rendering') {
+        button.disabled = true;
         button.textContent = job.status === 'queued' ? 'Waiting…' : `Rendering ${job.progress}%`;
         bar.style.width = `${job.progress}%`;
         await new Promise(resolve => setTimeout(resolve, 700));
         ({ job } = await api(`/api/clips/jobs/${encodeURIComponent(job.id)}`));
       }
+      remember('job', null);
       if (job.status !== 'done') throw new Error(job.error || 'Render failed');
       showToast('Clip ready. Download it below.');
       await loadSources();
@@ -450,6 +591,7 @@
       video.removeAttribute('src');
       video.load();
       await api(sourceUrl(source.id), { method: 'DELETE' });
+      remember(`video.${source.id}`, null);
       state.source = null;
       await loadSources();
       if (!state.source) selectSource(null);
@@ -462,6 +604,13 @@
   });
   q('#qc-start').addEventListener('change', event => { setTrim(Number(event.target.value), state.length); seek(state.start); });
   q('#qc-duration').addEventListener('change', event => setTrim(state.start, Number(event.target.value)));
+  q('#qc-length').addEventListener('change', event => {
+    if (!state.source) return;
+    const hasMoments = state.suggestions.length > 0;
+    setTrim(state.start, Number(event.target.value));
+    if (hasMoments) analyze({ keepSelection: true }).catch(fail);
+  });
+  q('#qc-move-captions').addEventListener('click', moveCaptions);
   q('#qc-here').addEventListener('click', () => setTrim(video.currentTime, state.length));
   q('#qc-end-here').addEventListener('click', () => setTrim(state.start, video.currentTime - state.start));
   q('#qc-play').addEventListener('click', () => {
@@ -485,7 +634,7 @@
     const button = event.target.closest('[data-qc-layout]');
     if (!button) return;
     state.layout = button.dataset.qcLayout;
-    root.querySelectorAll('[data-qc-layout]').forEach(item => item.classList.toggle('active', item === button));
+    showLayout();
   });
   q('#qc-safe-toggle').addEventListener('change', event => q('.qc-safe').classList.toggle('hidden', !event.target.checked));
   q('#qc-add-caption').addEventListener('click', addCaption);
@@ -494,6 +643,7 @@
     const row = event.target.closest('[data-qc-index]');
     const field = event.target.dataset.qcField;
     if (row && field) state.captions[Number(row.dataset.qcIndex)][field] = field === 'text' ? event.target.value : Number(event.target.value);
+    updateCaptionWarning();
   });
   q('#qc-captions').addEventListener('click', event => {
     const row = event.target.closest('[data-qc-index]');
@@ -502,6 +652,9 @@
     renderCaptions();
   });
   q('#qc-render').addEventListener('click', renderClip);
+  // These run after the handlers above, so what gets saved is the new state.
+  for (const eventName of ['input', 'change', 'click']) root.addEventListener(eventName, save);
+  window.addEventListener('pagehide', save);
 
   function enter() {
     if (document.body.dataset.room === 'clip') {
@@ -517,10 +670,14 @@
     }
     return null;
   }
-  new FontFace('Be Vietnam Pro', 'url(/fonts/BeVietnamPro-Bold.ttf)', { weight: '700' }).load()
-    .then(font => document.fonts.add(font))
-    .catch(() => {});
+  for (const font of Object.values(clipGeometry.FONTS)) {
+    new FontFace(font.preview, `url(/fonts/${font.file})`, { weight: '700' }).load()
+      .then(face => document.fonts.add(face))
+      .catch(() => {});
+  }
   window.addEventListener('hashchange', enter);
+  restoreStyle();
   selectSource(null);
   enter();
+  resumeRender().catch(fail);
 })();

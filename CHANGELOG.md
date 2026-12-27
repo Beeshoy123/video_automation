@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Quick clip: captions left outside the chosen moment are now flagged and can be moved into it; half-made clips are no longer listed; work survives a page refresh; the Clip length choice applies at once; the preview wraps the banner like the export; Arabic text uses a bundled Noto Sans Arabic font
 - Added the Quick clip room: upload any video, find loud moments, trim, frame, add typed captions and render a 1080x1920 MP4 locally ([guide](docs/CLIP_ROOM.md))
 - Reorganized the sidebar into four rooms and labelled the engines in the code
 - Fixed config export crashing the server, highlight suggestions covering only the end of a video, Windows-only campaign paths, missing dashboard styles and pop-up message errors

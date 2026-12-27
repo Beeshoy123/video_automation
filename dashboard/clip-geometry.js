@@ -4,6 +4,15 @@
   const OUTPUT_WIDTH = 1080;
   const OUTPUT_HEIGHT = 1920;
   const LAYOUTS = ['fill', 'blur', 'fit'];
+  // box: line height as a share of the font size (the font's own metrics, which the export uses).
+  // drop: how far below the line's middle the preview draws the text.
+  const FONTS = {
+    latin: { name: 'Be Vietnam Pro', preview: 'Be Vietnam Pro', file: 'BeVietnamPro-Bold.ttf', box: 1.526, drop: 0.25 },
+    arabic: { name: 'Noto Sans Arabic', preview: 'Clip Arabic', file: 'NotoSansArabic-Bold.ttf', box: 2.169, drop: 0.06 }
+  };
+  const ARABIC = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFC]/;
+  const RIGHT_TO_LEFT = /[\u0590-\u08FF\uFB1D-\uFEFC]/;
+  const fontFor = text => (ARABIC.test(text) ? FONTS.arabic : FONTS.latin);
   const even = value => Math.max(2, 2 * Math.round(value / 2));
 
   // layout: fill (crop to 9:16), blur or fit (whole picture, blurred or black around it).
@@ -32,7 +41,7 @@
     };
   }
 
-  const api = { OUTPUT_WIDTH, OUTPUT_HEIGHT, LAYOUTS, frame };
+  const api = { OUTPUT_WIDTH, OUTPUT_HEIGHT, LAYOUTS, FONTS, RIGHT_TO_LEFT, fontFor, frame };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else target.clipGeometry = api;
 })(typeof window !== 'undefined' ? window : this);

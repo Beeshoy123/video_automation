@@ -278,6 +278,9 @@ class QuickClipService {
     const folder = this.folder(sourceId);
     const file = `clip-${Date.now()}-${crypto.randomBytes(3).toString('hex')}.mp4`;
     const assFile = file.replace('.mp4', '.ass');
+    // Written under another name until it is complete, so a half-made clip is never listed.
+    const partFile = file.replace('.mp4', '.part.mp4');
+    await this.removeLeftovers(folder);
     await fs.promises.writeFile(path.join(folder, assFile), buildAss({ ...settings, startSeconds: settings.start }));
     // FFmpeg runs inside the source folder with relative names, so drive letters and spaces
     // never need escaping inside the filter.
@@ -288,7 +291,7 @@ class QuickClipService {
       '-filter_complex', this.buildFilter(source, settings, { assFile, fontsDir }),
       '-map', '[out]', '-map', '0:a:0?', '-map_metadata', '-1', '-t', String(settings.duration),
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
-      '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-movflags', '+faststart', file
+      '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-movflags', '+faststart', partFile
     ];
     try {
       await this.run(args, {
@@ -298,13 +301,21 @@ class QuickClipService {
           if (times.length && onProgress) onProgress(Math.min(99, Math.round(Number(times.at(-1)[1]) / 1e4 / settings.duration)));
         }
       });
+      await fs.promises.rename(path.join(folder, partFile), path.join(folder, file));
     } catch (error) {
-      await fs.promises.rm(path.join(folder, file), { force: true });
+      await fs.promises.rm(path.join(folder, partFile), { force: true });
       throw error;
     } finally {
       await fs.promises.rm(path.join(folder, assFile), { force: true });
     }
     return { sourceId, file, start: settings.start, duration: settings.duration };
+  }
+
+  // Files from a render that was cut off (app closed mid-way). Renders run one at a time.
+  async removeLeftovers(folder) {
+    const names = await fs.promises.readdir(folder);
+    await Promise.all(names.filter(name => /\.(part\.mp4|ass)$/.test(name))
+      .map(name => fs.promises.rm(path.join(folder, name), { force: true })));
   }
 
   run(args, { cwd, onData } = {}) {
