@@ -1611,7 +1611,7 @@ body[data-room="home"] #view-title { margin: 0; font-size: clamp(20px, 1.8vw, 24
   .brand-mark { width: 38px; height: 38px; flex-basis: 38px; }
   .sidebar-label { visibility: visible; height: auto; padding: 0 14px 8px; margin: 0; }
   .sidebar nav { justify-items: stretch; width: auto; gap: 3px; padding: 0; }
-  .sidebar .nav-item { width: 100%; flex-direction: row; gap: 11px; padding: 10px 12px; font-size: 13.5px; }
+  .sidebar .nav-item { width: 100%; flex-direction: row; justify-content: flex-start; text-align: left; gap: 11px; padding: 10px 12px; font-size: 13.5px; }
   .sidebar .nav-item svg { width: 17px; height: 17px; }
   .sidebar .nav-item .mini-label { display: none; }
   .sidebar-tools { width: 100%; }

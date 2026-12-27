@@ -1457,8 +1457,7 @@ document.addEventListener('click', async event => {
       document.querySelectorAll('[data-create-style]').forEach(item => item.classList.toggle('selected', item.dataset.createStyle === values.style));
       updateCreatePreview();
       $('#template-preview-dialog')?.close();
-      setupGenerateWizard(true);
-      $('#generate-dialog').showModal();
+      showGenerateDialog();
     }
     return;
   }
@@ -1474,8 +1473,7 @@ document.addEventListener('click', async event => {
       }
       document.querySelectorAll('[data-create-style]').forEach(item => item.classList.toggle('selected', item.dataset.createStyle === values.style));
       updateCreatePreview();
-      setupGenerateWizard(true);
-      $('#generate-dialog').showModal();
+      showGenerateDialog();
     }
     return;
   }
@@ -1984,12 +1982,25 @@ $('#music-track-upload')?.addEventListener('click', async () => {
     showToast(error.message, 'error');
   }
 });
+function setupBlocksGenerate() {
+  if (!ui.state?.system?.setupRequired) return false;
+  showToast('Finish setup first. Open Settings (gear icon) for the steps.', 'error');
+  return true;
+}
+
+function showGenerateDialog() {
+  if (setupBlocksGenerate()) return false;
+  setupGenerateWizard(true);
+  $('#generate-dialog').showModal();
+  return true;
+}
+
 async function openGenerateDialog() {
+  if (setupBlocksGenerate()) return;
   await loadMusicTracks();
   await loadMediaAssets();
   await loadVoiceOptions();
-  setupGenerateWizard(true);
-  $('#generate-dialog').showModal();
+  if (!showGenerateDialog()) return;
   $('#generate-form .form-section:not(.wizard-hidden) input:not([type="file"]), #generate-form .form-section:not(.wizard-hidden) select, #generate-form .form-section:not(.wizard-hidden) textarea')?.focus({ preventScroll: true });
 }
 
@@ -2171,8 +2182,7 @@ document.querySelectorAll('[data-template]').forEach(button => {
     }
     document.querySelectorAll('[data-create-style]').forEach(item => item.classList.toggle('selected', item.dataset.createStyle === values.style));
     updateCreatePreview();
-    setupGenerateWizard(true);
-    $('#generate-dialog').showModal();
+    showGenerateDialog();
   });
 });
 // ===== ROOM 4 · LIBRARY & PUBLISH · ideas and pipeline filter =====
