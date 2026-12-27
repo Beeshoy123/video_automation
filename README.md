@@ -8,6 +8,17 @@ Research topics → write scripts → generate narration and visuals → assembl
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node.js 18+](https://img.shields.io/badge/node-18%2B-43853d.svg)](package.json)
 
+## The four rooms
+
+| Room | What you do there | Status |
+|---|---|---|
+| Create from Scratch | Topic to finished video | Needs an AI key |
+| Clip to Shorts | Long video to vertical Shorts ([guide](docs/CLIP_ROOM.md)) | Quick clip needs no key |
+| Template Maker | Lists, quizzes, audiograms | Coming soon |
+| Library & Publish | Approve, schedule, check retention | YouTube sign-in optional |
+
+The app listens on `127.0.0.1` only (this computer). Set `HOST` to change that. Docker sets `0.0.0.0`.
+
 ## What's new on master
 
 The latest build expands AgentTube from evidence-first long-form production into a repairable, provider-flexible, multi-format channel workflow:
@@ -32,8 +43,8 @@ See the complete release history in [CHANGELOG.md](CHANGELOG.md).
 ## Quick start
 
 ```bash
-git clone https://github.com/darkzOGx/youtube-automation-agent.git
-cd youtube-automation-agent
+git clone https://github.com/Beeshoy123/video_automation.git
+cd video_automation
 npm install
 npm run walkthrough
 npm start

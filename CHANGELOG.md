@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added the Quick clip room: upload any video, find loud moments, trim, frame, add typed captions and render a 1080x1920 MP4 locally ([guide](docs/CLIP_ROOM.md))
+- Reorganized the sidebar into four rooms and labelled the engines in the code
+- Fixed config export crashing the server, highlight suggestions covering only the end of a video, Windows-only campaign paths, missing dashboard styles and pop-up message errors
+- The server now listens on `127.0.0.1` by default (set `HOST` to change it)
+- Removed the broken `reference-repos/AI-Youtube-Shorts-Generator` submodule pointer
 - Added persistent scene-aware audience-retention snapshots using YouTube's granular elapsed-time curve, with separate long-form and Shorts evidence
 - Mapped retention points onto durable production scenes and classified scene-level drop-off, rewatch, strong-hold, and steady signals
 - Added an accessible dashboard retention curve, scene evidence cards, manual read-only refresh, and stored-evidence API
