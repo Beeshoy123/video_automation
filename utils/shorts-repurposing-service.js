@@ -1,7 +1,9 @@
 // ENGINE: FFmpeg & Cut · used by: Create from Scratch, Clip to Shorts, Library & Publish
+const crypto = require('crypto');
 const fs = require('fs').promises;
 const path = require('path');
-const { runFFmpeg } = require('./ffmpeg');
+const { runFFmpeg, probeMedia } = require('./ffmpeg');
+const { rendering, captions } = require('./clip-engine');
 const { Logger } = require('./logger');
 
 const LAYOUTS = new Set(['blur', 'crop', 'stacked']);
@@ -20,24 +22,15 @@ function truncate(value, maximum) {
   return `${normalized.slice(0, Math.max(0, maximum - 1)).trim()}…`;
 }
 
-function srtTime(seconds) {
-  const milliseconds = Math.max(0, Math.round(Number(seconds || 0) * 1000));
-  const hours = Math.floor(milliseconds / 3600000);
-  const minutes = Math.floor((milliseconds % 3600000) / 60000);
-  const secs = Math.floor((milliseconds % 60000) / 1000);
-  const millis = milliseconds % 1000;
-  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')},${String(millis).padStart(3, '0')}`;
-}
-
 class ShortsRepurposingService {
   constructor(db, publishing, options = {}) {
     this.db = db;
     this.publishing = publishing;
     this.logger = options.logger || new Logger('ShortsRepurposing');
     this.dataRoot = options.dataRoot || path.join(__dirname, '..', 'data', 'shorts');
-    this.width = Number(options.width || 1080);
-    this.height = Number(options.height || 1920);
     this.runFFmpeg = options.runFFmpeg || runFFmpeg;
+    this.probeMedia = options.probeMedia || probeMedia;
+    this.fontsDir = path.resolve(__dirname, '..', 'dashboard', 'fonts');
   }
 
   async propose(productionId, input = {}) {
@@ -180,19 +173,38 @@ class ShortsRepurposingService {
 
     const directory = path.join(this.dataRoot, productionId);
     await fs.mkdir(directory, { recursive: true });
-    const outputPath = path.join(directory, `${clip.id}.mp4`);
+    const renderDirectory = path.join(directory, `render-${clip.id}-${crypto.randomBytes(4).toString('hex')}`);
+    await fs.mkdir(renderDirectory, { recursive: true });
     const captionsPath = path.join(directory, `${clip.id}.srt`);
-    await fs.writeFile(captionsPath, this.buildCaptions(sourceScenes, clip.duration), 'utf8');
+    const clipCaptions = this.timedCaptions(sourceScenes, clip.duration);
+    await fs.writeFile(captionsPath, captions.captionsToSrt(clipCaptions), 'utf8');
     await this.db.updateShortClip(clip.id, { status: 'rendering', error: null });
 
     try {
-      const filter = this.videoFilter(clip.layout, captionsPath);
-      await this.runFFmpeg([
-        '-y', '-ss', String(clip.startSeconds), '-i', sourceVideo, '-t', String(clip.duration),
-        '-filter_complex', filter, '-map', '[shortv]', '-map', '0:a:0?',
-        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21',
-        '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', '-shortest', outputPath
-      ]);
+      const source = await this.probeMedia(sourceVideo);
+      if (!source.video || !source.width || !source.height) throw new Error('The source video dimensions could not be read');
+      const engineCaptions = clipCaptions.map(caption => ({
+        ...caption,
+        start: caption.start + clip.startSeconds,
+        end: caption.end + clip.startSeconds
+      }));
+      const rendered = await rendering.renderClip({
+        sourceId: clip.id,
+        source: { file: sourceVideo, width: source.width, height: source.height },
+        settings: {
+          start: clip.startSeconds,
+          duration: clip.duration,
+          layout: clip.layout === 'crop' ? 'fill' : clip.layout,
+          captions: engineCaptions,
+          captionStyle: 'outline',
+          captionSize: 54,
+          captionY: 88
+        },
+        folder: renderDirectory,
+        fontsDir: this.fontsDir,
+        run: this.runFFmpeg
+      });
+      const outputPath = path.join(renderDirectory, rendered.file);
       await this.runFFmpeg(['-v', 'error', '-i', outputPath, '-f', 'null', '-']);
       const stats = await fs.stat(outputPath);
       if (!stats.isFile() || stats.size <= 0) throw new Error('FFmpeg returned an empty Short');
@@ -206,30 +218,7 @@ class ShortsRepurposingService {
     }
   }
 
-  videoFilter(layout, captionsPath) {
-    const escapedCaptions = path.resolve(captionsPath)
-      .replaceAll('\\', '/')
-      .replace(':', '\\:')
-      .replaceAll("'", "\\'");
-    const subtitles = `subtitles='${escapedCaptions}':force_style='FontName=Arial,FontSize=18,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginV=170'`;
-    if (layout === 'crop') {
-      return `[0:v]scale=${this.width}:${this.height}:force_original_aspect_ratio=increase,crop=${this.width}:${this.height},${subtitles},fps=30,format=yuv420p[shortv]`;
-    }
-    if (layout === 'stacked') {
-      const foregroundHeight = Math.round(this.height * 0.56);
-      const y = Math.round(this.height * 0.13);
-      return `[0:v]split=2[bg][fg];` +
-        `[bg]scale=${this.width}:${this.height}:force_original_aspect_ratio=increase,crop=${this.width}:${this.height},boxblur=28:3[soft];` +
-        `[fg]scale=${this.width}:${foregroundHeight}:force_original_aspect_ratio=decrease[front];` +
-        `[soft][front]overlay=(W-w)/2:${y},${subtitles},fps=30,format=yuv420p[shortv]`;
-    }
-    return `[0:v]split=2[bg][fg];` +
-      `[bg]scale=${this.width}:${this.height}:force_original_aspect_ratio=increase,crop=${this.width}:${this.height},boxblur=28:3[soft];` +
-      `[fg]scale=${this.width}:${this.height}:force_original_aspect_ratio=decrease[front];` +
-      `[soft][front]overlay=(W-w)/2:(H-h)/2,${subtitles},fps=30,format=yuv420p[shortv]`;
-  }
-
-  buildCaptions(scenes, duration) {
+  timedCaptions(scenes, duration) {
     const chunks = [];
     for (const scene of scenes) {
       const words = String(scene.scriptText || scene.label || '').trim().split(/\s+/).filter(Boolean);
@@ -241,8 +230,12 @@ class ShortsRepurposingService {
       const start = index * segment;
       const end = Math.min(Number(duration || 1), (index + 1) * segment);
       const captionEnd = Math.min(Number(duration || 1), Math.max(start + 0.5, end));
-      return `${index + 1}\n${srtTime(start)} --> ${srtTime(captionEnd)}\n${text}\n`;
-    }).join('\n');
+      return { start, end: captionEnd, text };
+    });
+  }
+
+  buildCaptions(scenes, duration) {
+    return captions.captionsToSrt(this.timedCaptions(scenes, duration));
   }
 
   async approve(productionId, clipId, input = {}) {

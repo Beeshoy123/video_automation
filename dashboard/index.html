@@ -282,6 +282,25 @@
               <h3><b>2</b> Pick moment</h3>
               <label><span>Clip length</span><select id="qc-length"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select></label>
               <button id="qc-analyze" type="button" class="button secondary">Find loud moments</button>
+              <details class="qc-more-options qc-score-options">
+                <summary>Find score changes</summary>
+                <p class="meta-line">Draw a box around the score. The app checks it twice each second and keeps changes that stay for at least 2 seconds.</p>
+                <button id="qc-score-mode" type="button" class="button ghost small" disabled>Draw score box</button>
+                <button id="qc-score-detect" type="button" class="button secondary small" disabled>Find score changes</button>
+                <details class="qc-more-options">
+                  <summary>Enter box coordinates instead</summary>
+                  <p class="meta-line">Use percentages of the preview, from its top-left corner.</p>
+                  <form id="qc-score-coordinate-form" class="qc-score-coordinates">
+                    <label><span>Left %</span><input id="qc-score-x" type="number" min="0" max="100" step="1" required></label>
+                    <label><span>Top %</span><input id="qc-score-y" type="number" min="0" max="100" step="1" required></label>
+                    <label><span>Width %</span><input id="qc-score-width" type="number" min="1" max="100" step="1" required></label>
+                    <label><span>Height %</span><input id="qc-score-height" type="number" min="1" max="100" step="1" required></label>
+                    <button type="submit" class="button ghost small">Use these coordinates</button>
+                  </form>
+                </details>
+                <p id="qc-score-status" class="meta-line" role="status">No score box selected.</p>
+              </details>
+              <p id="qc-analysis-note" class="meta-line" role="status"></p>
               <div id="qc-suggestions" class="qc-list"></div>
               <div class="qc-trim-controls">
                 <label><span>Start (seconds)</span><input id="qc-start" type="number" step="0.5" min="0" value="0"></label>
@@ -299,7 +318,7 @@
             </article>
           </div>
           <article class="panel qc-preview-panel">
-            <div class="qc-stage"><canvas id="qc-canvas" width="540" height="960" aria-label="Preview of the vertical clip"></canvas><div class="qc-safe hidden" aria-hidden="true"><i></i><i></i></div><p id="qc-empty"></p></div>
+            <div class="qc-stage"><canvas id="qc-canvas" width="540" height="960" tabindex="0" aria-label="Preview of the vertical clip. Drag to draw the score box when score-box selection is on."></canvas><div class="qc-safe hidden" aria-hidden="true"><i></i><i></i></div><p id="qc-empty"></p></div>
             <video id="qc-video" playsinline preload="auto"></video>
             <div class="qc-transport"><button id="qc-play" type="button" class="button secondary small">Play</button><span id="qc-time" class="qc-time">00:00.0 / 00:00.0</span></div>
             <canvas id="qc-wave" class="qc-wave hidden" width="600" height="72" aria-label="Loudness over the whole video. Click to jump."></canvas>
@@ -354,29 +373,61 @@
            Engines: FFmpeg &amp; Cut, Storage &amp; Gate
            ============================================================ -->
       <section id="campaign-view" class="view">
-        <div class="section-intro"><div><h2>Campaign Clip Builder</h2><p>Choose the campaign brief first. Only its approved source folder can enter the workflow.</p></div><span id="campaign-intake-status" class="status warning">No footage</span></div>
-        <article class="panel campaign-selector-panel"><div class="panel-heading"><div><p class="eyebrow">ACTIVE CAMPAIGN</p><h2>Campaign brief</h2></div><button type="button" id="new-campaign-button" class="button secondary small">New campaign</button></div><select id="active-campaign-select" aria-label="Active campaign"></select><p id="active-campaign-folder" class="meta-line"></p></article>
-        <article class="panel campaign-caption-panel"><div class="panel-heading"><div><p class="eyebrow">STEP 5 · CAPTION GENERATOR</p><h2>Build a compliant caption</h2><p>The exact phrase, required mention, disclosure, and hashtag limit come from the active campaign.</p></div><span id="campaign-caption-status" class="status warning">Not checked</span></div><form id="campaign-caption-form" class="campaign-caption-form"><label><span>Post text</span><textarea id="campaign-caption-body" rows="3" maxlength="600" placeholder="Describe the satisfying moment in this clip."></textarea></label><div class="form-grid two"><label><span>FTC disclosure</span><select id="campaign-caption-disclosure"><option>#Ad</option><option>#Advertisement</option><option>#Sponsored</option></select></label><label><span>Additional hashtags</span><input id="campaign-caption-hashtags" placeholder="#Gaming #Gameplay #Shorts"></label></div><button type="submit" class="button secondary">Generate compliant caption</button></form><pre id="campaign-caption-preview" class="campaign-caption-preview">Create or select a campaign to see its caption rules.</pre></article>
-        <div class="campaign-builder-grid">
-          <article class="panel campaign-upload-panel">
-            <div class="panel-heading"><div><p class="eyebrow">STEP 2 · FOOTAGE INTAKE</p><h2>Upload official footage</h2><p>Files are locked to the approved campaign folder and recorded with a SHA-256 provenance fingerprint.</p></div></div>
-            <form id="campaign-upload-form" class="campaign-upload-form">
-              <label class="upload-dropzone"><span class="upload-icon">↑</span><strong>Choose a MediaSilo video file</strong><small>MP4, MOV, MXF, or M4V</small><input id="campaign-source-file" type="file" accept="video/mp4,video/quicktime,video/x-mxf,video/x-m4v" required></label>
-              <label><span>Approved source folder</span><input id="campaign-approved-folder" readonly></label>
-              <button type="submit" class="button primary">Add approved footage</button>
-            </form>
-            <form id="campaign-logo-form" class="campaign-upload-form">
-              <label><span>Official campaign logo</span><input id="campaign-logo-file" type="file" accept="image/png,image/jpeg,image/webp" required></label>
-              <button type="submit" class="button secondary">Save official logo</button>
-            </form>
-          </article>
-          <article class="panel campaign-rules-panel">
-            <div class="panel-heading"><div><p class="eyebrow">CAMPAIGN LOCKS</p><h2 id="active-campaign-name">New campaign</h2></div><span class="status success">Locked</span></div>
-            <div class="campaign-lock-list"><span>✓ Official source footage only</span><span>✓ Original audio retained</span><span>✓ Approved folder enforced</span><span>✓ Provenance recorded per file</span></div>
-          </article>
+        <div class="section-intro campaign-intro"><div><p>Campaign mode adds a brief, rights checks, caption rules and export review.</p></div><span id="campaign-intake-status" class="status warning">No footage</span></div>
+        <div class="campaign-steps">
+          <details class="campaign-step" name="campaign-steps" open>
+            <summary><span class="campaign-step-number">1</span><strong>Choose a campaign brief</strong></summary>
+            <div class="campaign-step-content">
+              <article class="panel campaign-selector-panel"><div class="panel-heading"><div><p class="eyebrow">ACTIVE CAMPAIGN</p><h2>Campaign brief</h2></div><button type="button" id="new-campaign-button" class="button secondary small">New campaign</button></div><select id="active-campaign-select" aria-label="Active campaign"></select><p id="active-campaign-folder" class="meta-line"></p></article>
+            </div>
+          </details>
+          <details class="campaign-step" name="campaign-steps">
+            <summary><span class="campaign-step-number">2</span><strong>Add video and logo</strong></summary>
+            <div class="campaign-step-content">
+              <div class="campaign-builder-grid">
+                <article class="panel campaign-upload-panel">
+                  <div class="panel-heading"><div><p class="eyebrow">APPROVED FOOTAGE</p><h2>Upload campaign footage</h2><p>Files are saved in the campaign’s approved folder with a fingerprint.</p></div></div>
+                  <form id="campaign-upload-form" class="campaign-upload-form">
+                    <label class="upload-dropzone"><span class="upload-icon">↑</span><strong>Choose an approved campaign video</strong><small>MP4, MOV, MXF, or M4V</small><input id="campaign-source-file" type="file" accept="video/mp4,video/quicktime,video/x-mxf,video/x-m4v" required></label>
+                    <label><span>Approved source folder</span><input id="campaign-approved-folder" readonly></label>
+                    <label class="campaign-rights-confirmation"><input id="campaign-rights-confirmed" type="checkbox" required><span>I own or have permission to use this video.</span></label>
+                    <button type="submit" class="button primary">Add approved footage</button>
+                  </form>
+                  <form id="campaign-logo-form" class="campaign-upload-form">
+                    <label><span>Official campaign logo</span><input id="campaign-logo-file" type="file" accept="image/png,image/jpeg,image/webp" required></label>
+                    <button type="submit" class="button secondary">Save official logo</button>
+                  </form>
+                </article>
+                <article class="panel campaign-rules-panel">
+                  <div class="panel-heading"><div><p class="eyebrow">CAMPAIGN PROTECTIONS</p><h2 id="active-campaign-name">New campaign</h2></div><span class="status success">Rules enforced</span></div>
+                  <div class="campaign-lock-list"><span>Rights confirmation is saved with each video</span><span>Original audio stays in the clip</span><span>Only approved-folder videos can be used</span><span>Source fingerprints are recorded</span></div>
+                </article>
+              </div>
+            </div>
+          </details>
+          <details class="campaign-step" name="campaign-steps">
+            <summary><span class="campaign-step-number">3</span><strong>Write the post caption</strong></summary>
+            <div class="campaign-step-content">
+              <article class="panel campaign-caption-panel">
+                <div class="panel-heading"><div><p class="eyebrow">CAPTION RULES</p><h2>Write a post caption</h2><p>The brief supplies required phrases, mentions and hashtag limits. This caption is separate from words shown on the video.</p></div><span id="campaign-caption-status" class="status warning">Not checked</span></div>
+                <form id="campaign-caption-form" class="campaign-caption-form">
+                  <label><span>Post text</span><textarea id="campaign-caption-body" rows="3" maxlength="600" placeholder="Describe the moment in this clip."></textarea></label>
+                  <div class="form-grid two"><label><span>FTC disclosure</span><select id="campaign-caption-disclosure"><option>#Ad</option><option>#Advertisement</option><option>#Sponsored</option></select></label><label><span>Additional hashtags</span><input id="campaign-caption-hashtags" placeholder="#Gaming #Gameplay #Shorts"></label></div>
+                  <button type="submit" class="button secondary">Check caption</button>
+                </form>
+                <pre id="campaign-caption-preview" class="campaign-caption-preview">Choose a campaign and check your caption against its rules.</pre>
+                <div class="campaign-render-options"><label><span>Words on video (optional)</span><textarea id="campaign-subtitle-body" rows="2" placeholder="Leave empty for no on-video subtitles"></textarea></label><label><span>Vertical layout</span><select id="campaign-clip-layout"><option value="fill">Fill the screen</option><option value="blur">Blurred sides</option><option value="fit">Fit with empty sides</option></select></label></div>
+              </article>
+            </div>
+          </details>
+          <details class="campaign-step" name="campaign-steps">
+            <summary><span class="campaign-step-number">4</span><strong>Choose a highlight</strong></summary>
+            <div class="campaign-step-content">
+              <article class="panel campaign-assets-panel"><div class="panel-heading"><div><p class="eyebrow">APPROVED SOURCE LIBRARY</p><h2>Find and make a clip</h2><p>Choose a camera-cut moment and render a 10–30 second clip.</p></div><span id="campaign-asset-count" class="status">0 files</span></div><div id="campaign-asset-list" class="campaign-asset-list"></div></article>
+            </div>
+          </details>
         </div>
-        <article class="panel campaign-assets-panel"><div class="panel-heading"><div><p class="eyebrow">APPROVED SOURCE LIBRARY</p><h2>Choose a highlight</h2><p>Analyze scene changes and audio signals, then select an eligible 10–30 second window.</p></div><span id="campaign-asset-count" class="status">0 files</span></div><div id="campaign-asset-list" class="campaign-asset-list"></div></article>
-        <article id="campaign-compliance-panel" class="panel campaign-compliance-panel hidden"><div class="panel-heading"><div><p class="eyebrow">STEP 6 · COMPLIANCE GATE</p><h2>Pre-export review</h2><p>Every check must pass before the three platform exports are created.</p></div><span id="campaign-compliance-status" class="status warning">Not checked</span></div><label id="campaign-output-picker" class="hidden"><span>Rendered clip</span><select id="campaign-output-select" aria-label="Rendered campaign clip"></select></label><div id="campaign-compliance-checks" class="campaign-compliance-checks"></div><button id="campaign-export-button" type="button" class="button primary hidden">Export package</button><div id="campaign-export-files" class="campaign-export-files hidden"></div></article>
+        <article id="campaign-compliance-panel" class="panel campaign-compliance-panel hidden"><div class="panel-heading"><div><p class="eyebrow">STEP 5 · EXPORT CHECKS</p><h2>Review and export</h2><p>All checks must pass before the three platform exports are created.</p></div><span id="campaign-compliance-status" class="status warning">Not checked</span></div><label id="campaign-output-picker" class="hidden"><span>Rendered clip</span><select id="campaign-output-select" aria-label="Rendered campaign clip"></select></label><div id="campaign-compliance-checks" class="campaign-compliance-checks"></div><button id="campaign-export-button" type="button" class="button primary hidden">Export package</button><div id="campaign-export-files" class="campaign-export-files hidden"></div></article>
       </section>
 
       <!-- ============================================================
@@ -607,6 +658,18 @@
       <label><span>Why it is worth making</span><textarea name="rationale" rows="2"></textarea></label>
       <label><span>Format</span><select name="style"><option value="explainer">Explainer</option><option value="tutorial">Tutorial</option><option value="list">List</option><option value="review">Review</option><option value="story">Story</option></select></label>
       <div class="form-actions"><button type="submit" class="button primary">Add to backlog</button><button type="button" class="button ghost" data-close>Cancel</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="new-campaign-dialog" class="dialog">
+    <form id="new-campaign-form">
+      <div class="dialog-heading"><div><p class="eyebrow">CAMPAIGN SETUP</p><h2>New campaign</h2></div><button type="button" class="close-button" data-close-campaign>×</button></div>
+      <label><span>Campaign name</span><input name="name" maxlength="120" required></label>
+      <label><span>Required phrase in the post caption (optional)</span><input name="captionPhrase" maxlength="500" placeholder="Exact words to include in the post"></label>
+      <label><span>Required @mention (optional)</span><input name="requiredMention" maxlength="100" placeholder="@account"></label>
+      <label><span>Maximum hashtags, including the disclosure</span><select name="maxHashtags"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></label>
+      <label><span>Other required phrases (optional, one per line)</span><textarea name="requiredPhrases" rows="3" maxlength="1000"></textarea></label>
+      <div class="form-actions"><button type="submit" class="button primary">Create campaign</button><button type="button" class="button ghost" data-close-campaign>Cancel</button></div>
     </form>
   </dialog>
 

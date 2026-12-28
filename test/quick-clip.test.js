@@ -11,6 +11,8 @@ const { buildAss } = require('../utils/clip-captions');
 const { parseMediaInfo, getFFmpegPath } = require('../utils/ffmpeg');
 const geometry = require('../dashboard/clip-geometry');
 const { registerClipRoutes } = require('../routes/clip-routes');
+const { findStableChanges, scoreChangeSuggestions, findScoreMoments, validateBox } = require('../utils/clip-engine/scoreboard-finding');
+const { findSceneMoments } = require('../utils/clip-engine/scene-finding');
 
 const ffmpeg = fs.existsSync(getFFmpegPath()) ? getFFmpegPath() : 'ffmpeg';
 
@@ -30,8 +32,99 @@ test('loud moments do not overlap and skip silence', () => {
   levels.fill(0.5, 40, 60);
   levels.fill(0.3, 100, 120);
   const windows = suggestWindows(levels, 75, 10, 5);
-  assert.deepEqual(windows.map(window => window.start), [20, 50]);
+  assert.deepEqual(windows.map(window => window.start), [10, 40]);
+  assert.equal(windows[0].reason.includes('10 seconds of lead-in'), true);
+  assert.equal(typeof windows[0].score, 'number');
   assert.deepEqual(suggestWindows(Array(150).fill(0), 75, 10, 5), []);
+});
+
+function scoreFrame(value) {
+  const frame = Buffer.alloc(96 * 48, 20);
+  const digits = value === 1
+    ? ['11111', '10001', '10001', '10001', '11111']
+    : ['11110', '10001', '11110', '10001', '11110'];
+  digits.forEach((row, y) => [...row].forEach((pixel, x) => {
+    if (pixel === '1') {
+      for (let dy = 0; dy < 6; dy += 1) {
+        for (let dx = 0; dx < 6; dx += 1) frame[(8 + y * 6 + dy) * 96 + 8 + x * 6 + dx] = 220;
+      }
+    }
+  }));
+  return frame;
+}
+
+test('scoreboard finder accepts a stable change and ignores a brief change or hidden scoreboard', () => {
+  const stableFrames = [];
+  for (let time = 0; time <= 2; time += 0.5) stableFrames.push({ time, pixels: scoreFrame(1) });
+  for (let time = 10; time <= 12; time += 0.5) stableFrames.push({ time, pixels: scoreFrame(2) });
+  assert.deepEqual(findStableChanges(stableFrames).map(change => change.time), [10]);
+
+  const transientFrames = stableFrames.slice(0, 5);
+  for (let time = 10; time <= 11.5; time += 0.5) transientFrames.push({ time, pixels: scoreFrame(2) });
+  for (let time = 12; time <= 14; time += 0.5) transientFrames.push({ time, pixels: scoreFrame(1) });
+  transientFrames.push({ time: 15, pixels: Buffer.alloc(96 * 48) });
+  assert.deepEqual(findStableChanges(transientFrames), []);
+});
+
+test('scoreboard suggestions include the 17-second lead-in and validate a source-coordinate box', () => {
+  assert.deepEqual(scoreChangeSuggestions([{ time: 74, score: 88 }], 100), [
+    { start: 57, duration: 25, reason: 'Score change near 74.0s.', score: 88 }
+  ]);
+  assert.deepEqual(validateBox({ x: 0.25, y: 0.1, width: 0.2, height: 0.2 }, 1000, 500), {
+    x: 250, y: 50, width: 200, height: 100
+  });
+  assert.throws(() => validateBox({ x: 0.9, y: 0.1, width: 0.2, height: 0.2 }, 1000, 500), /inside the video/);
+});
+
+test('scoreboard finder assembles streamed raw frames without buffering the video', async () => {
+  const frames = [];
+  for (let time = 0; time <= 2; time += 0.5) frames.push(scoreFrame(1));
+  for (let time = 10; time <= 12; time += 0.5) frames.push(scoreFrame(2));
+  const argsSeen = [];
+  const suggestions = await findScoreMoments({
+    filePath: 'source.mp4',
+    box: { x: 0.1, y: 0.1, width: 0.4, height: 0.3 },
+    width: 1000,
+    height: 500,
+    duration: 100,
+    run: async (args, { onData }) => {
+      argsSeen.push(args.join(' '));
+      const bytes = Buffer.concat(frames);
+      for (let offset = 0; offset < bytes.length; offset += 333) onData(bytes.subarray(offset, offset + 333));
+    }
+  });
+  assert.equal(suggestions[0].start, 0); // Lead-in is clamped at the start of this short fixture.
+  assert.match(argsSeen[0], /crop=400:150:100:50/);
+});
+
+test('app scene timings become short suggestions and combine adjacent short scenes', () => {
+  const suggestions = findSceneMoments([
+    { position: 0, label: 'Opening', duration: 3 },
+    { position: 1, label: 'Setup', duration: 4 },
+    { position: 2, label: 'Payoff', duration: 12 }
+  ], 19);
+  assert.deepEqual(suggestions.map(item => [item.start, item.duration]), [[0, 7], [7, 12]]);
+  assert.match(suggestions[0].reason, /Opening, Setup/);
+});
+
+test('Quick Clip reuses saved scenes when the imported filename belongs to an app-made video', async () => {
+  const quickClips = new QuickClipService(os.tmpdir(), {
+    db: {
+      getPipelineOverview: async () => [{
+        id: 'prod_demo',
+        hasVideo: true,
+        assets: { finalVideo: { path: 'C:\\videos\\prod_demo_final.mp4' } }
+      }],
+      getProductionBundle: async id => ({
+        id,
+        scenes: [{ position: 0, label: 'Opening', duration: 8 }]
+      })
+    }
+  });
+  const suggestions = await quickClips.findSceneSuggestions({ name: 'prod_demo_final.mp4', duration: 8 }, 5);
+  assert.equal(suggestions[0].start, 0);
+  assert.equal(suggestions[0].duration, 8);
+  assert.equal(suggestions[0].reason, 'Scene: Opening');
 });
 
 test('captions move to clip time and cannot inject subtitle commands', () => {
@@ -80,6 +173,8 @@ test('upload, find a moment and render a vertical MP4 through the API', { timeou
   const analysis = await call(`/sources/${source.id}/analyze`, 'POST', { clipSeconds: 5 });
   assert.equal(analysis.status, 200);
   assert.ok(analysis.data.suggestions.length >= 1);
+  assert.match(analysis.data.suggestions[0].thumbnail, /^data:image\/jpeg;base64,/);
+  assert.equal(analysis.data.suggestions[0].duration, 5);
   assert.equal((await call(`/sources/${source.id}/render`, 'POST', { start: 5, duration: 20 })).status, 400);
   assert.equal((await call('/sources/..%2F..%2Fetc/analyze', 'POST', {})).status, 404);
 

@@ -244,12 +244,27 @@ function renderCampaignIntake(intake = {}) {
   $('#active-campaign-name').textContent = campaign.name || 'New campaign';
   $('#campaign-approved-folder').value = campaign.approvedFolder || '';
   $('#active-campaign-folder').textContent = campaign.approvedFolder ? `Approved folder: ${campaign.approvedFolder}` : '';
+  const captionPreview = $('#campaign-caption-preview');
+  if (captionPreview.dataset.campaignId !== campaign.id) {
+    captionPreview.dataset.campaignId = campaign.id || '';
+    delete captionPreview.dataset.postCaption;
+    captionPreview.textContent = 'Generate a caption for this campaign before rendering.';
+    $('#campaign-caption-status').textContent = 'Not checked';
+    $('#campaign-caption-status').className = 'status warning';
+  }
   const selector = $('#active-campaign-select');
   selector.innerHTML = (ui.state?.campaignCatalog?.campaigns || []).map(item => `<option value="${escapeHTML(item.id)}" ${item.id === ui.state?.campaignCatalog?.activeCampaignId ? 'selected' : ''}>${escapeHTML(item.name)}</option>`).join('');
-  status.textContent = assets.length ? `${assets.length} approved file${assets.length === 1 ? '' : 's'}` : 'No footage';
-  status.className = `status ${assets.length ? 'success' : 'warning'}`;
+  const rightsNeeded = assets.some(asset => asset.rightsConfirmed !== true || !asset.rightsConfirmedAt);
+  status.textContent = assets.length
+    ? `${assets.length} file${assets.length === 1 ? '' : 's'}${rightsNeeded ? ' · rights confirmation needed' : ''}`
+    : 'No footage';
+  status.className = `status ${assets.length && !rightsNeeded ? 'success' : 'warning'}`;
   count.textContent = `${assets.length} file${assets.length === 1 ? '' : 's'}`;
-  list.innerHTML = assets.length ? assets.slice().reverse().map(asset => `<article class="campaign-asset"><div><strong>${escapeHTML(asset.filename)}</strong><span>${escapeHTML(asset.mimeType)} · ${(Number(asset.sizeBytes || 0) / 1024 / 1024).toFixed(1)} MB</span></div><div><span class="status success">Approved source</span><small>SHA-256 ${escapeHTML(asset.sha256.slice(0, 16))}… · ${formatDate(asset.provenance?.capturedAt)}</small><button type="button" class="button secondary small" data-analyze-campaign-asset="${escapeHTML(asset.id)}">Analyze highlights</button></div></article>`).join('') : empty('Upload the first approved MediaSilo file to begin clip selection.');
+  list.innerHTML = assets.length ? assets.slice().reverse().map(asset => {
+    const rightsConfirmed = asset.rightsConfirmed === true && Boolean(asset.rightsConfirmedAt);
+    const rightsAction = rightsConfirmed ? '' : `<form class="campaign-rights-form" data-campaign-rights-form="${escapeHTML(asset.id)}"><label><input name="confirmed" type="checkbox" required><span>I own or have permission to use this video.</span></label><button type="submit" class="button secondary small">Confirm rights</button></form>`;
+    return `<article class="campaign-asset"><div><strong>${escapeHTML(asset.filename)}</strong><span>${escapeHTML(asset.mimeType)} · ${(Number(asset.sizeBytes || 0) / 1024 / 1024).toFixed(1)} MB</span></div><div><span class="status ${rightsConfirmed ? 'success' : 'warning'}">${rightsConfirmed ? 'Rights confirmed' : 'Rights confirmation needed'}</span><small>SHA-256 ${escapeHTML(asset.sha256.slice(0, 16))}… · ${formatDate(asset.rightsConfirmedAt || asset.provenance?.capturedAt)}</small>${rightsAction}<button type="button" class="button secondary small" data-analyze-campaign-asset="${escapeHTML(asset.id)}">Analyze highlights</button></div></article>`;
+  }).join('') : empty('Upload the first campaign video to begin clip selection.');
 }
 
 // ===== HOME AND LIBRARY · jobs, readiness, review queue, calendar =====
@@ -813,7 +828,7 @@ $('#profile-form [name="videoProvider"]')?.addEventListener('change', event => {
 const ROOMS = {
   home: [['overview', 'Home']],
   create: [['operator', 'Idea finder']],
-  clip: [['clip', 'Quick clip'], ['campaign', 'Campaign clips']],
+  clip: [['clip', 'My channel'], ['campaign', 'Campaign']],
   templates: [['templates', 'Templates']],
   library: [['pipeline', 'Review'], ['calendar', 'Calendar & ideas'], ['analytics', 'Analytics']],
   readiness: [['readiness', 'Production readiness']],
@@ -836,8 +851,8 @@ function switchView(view) {
   const viewMeta = {
     overview: ['HOME', 'Home'],
     operator: ['CREATE', 'Create'],
-    clip: ['CLIP TO SHORTS', 'Turn a long video into Shorts.'],
-    campaign: ['CLIP TO SHORTS', 'Build a campaign-ready video.'],
+    clip: ['CLIP TO SHORTS', 'Turn a long video into a Short.'],
+    campaign: ['CLIP TO SHORTS', 'Campaign mode adds caption and export checks.'],
     templates: ['TEMPLATE MAKER', 'Repeatable formats, coming soon.'],
     pipeline: ['LIBRARY', 'Library'],
     calendar: ['LIBRARY & PUBLISH', 'Plan before you generate.'],
@@ -845,7 +860,7 @@ function switchView(view) {
     readiness: ['PRODUCTION READINESS', 'Verify before autonomy runs.'],
     settings: ['CHANNEL GUARDRAILS', 'Make every agent sound like you.']
   };
-  const titles = {   overview: 'Home', pipeline: 'Library', clip: 'Clip', campaign: 'Campaign Clip Builder', templates: 'Template Maker', calendar: 'Calendar & ideas', operator: 'Create', readiness: 'Checks', analytics: 'Analytics', settings: 'Settings' };
+  const titles = {   overview: 'Home', pipeline: 'Library', clip: 'Clip', campaign: 'Clip', templates: 'Template Maker', calendar: 'Calendar & ideas', operator: 'Create', readiness: 'Checks', analytics: 'Analytics', settings: 'Settings' };
   const [eyebrowText, titleText] = viewMeta[view] || viewMeta.overview;
   const eyebrow = $('#view-eyebrow');
   const title = $('#view-title');
@@ -2197,17 +2212,17 @@ $('#campaign-upload-form')?.addEventListener('submit', async event => {
   if (!file) return;
   const button = event.currentTarget.querySelector('button[type="submit"]');
   button.disabled = true;
-  button.textContent = 'Recording provenance…';
+  button.textContent = 'Uploading and recording rights…';
   try {
     const campaign = activeCampaign();
     const response = await fetch(`/api/campaigns/${encodeURIComponent(campaign.id)}/source-assets`, {
       method: 'PUT',
-      headers: { 'Content-Type': file.type || 'application/octet-stream', 'x-file-name': file.name, 'x-source-folder': campaign.approvedFolder, ...(apiKey() ? { 'x-api-key': apiKey() } : {}) },
+      headers: { 'Content-Type': file.type || 'application/octet-stream', 'x-file-name': file.name, 'x-source-folder': campaign.approvedFolder, 'x-rights-confirmed': $('#campaign-rights-confirmed').checked ? 'true' : 'false', ...(apiKey() ? { 'x-api-key': apiKey() } : {}) },
       body: file
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Upload failed');
-    showToast('Approved source footage added with provenance.');
+    showToast('Campaign video uploaded and rights confirmation recorded.');
     event.currentTarget.reset();
     await refreshDashboard(true);
   } catch (error) {
@@ -2237,14 +2252,34 @@ $('#campaign-logo-form')?.addEventListener('submit', async event => {
 });
 
 $('#new-campaign-button')?.addEventListener('click', async () => {
-  const name = prompt('Campaign name');
-  if (!name?.trim()) return;
-  const phrases = prompt('Required phrases, separated by commas (optional)', '') || '';
-  await mutate('/api/campaigns', 'POST', {
-    name: name.trim(),
-    requiredPhrases: phrases.split(',').map(value => value.trim()).filter(Boolean)
-  }, 'Campaign created and selected.').catch(() => {});
+  $('#new-campaign-form').reset();
+  $('#new-campaign-dialog').showModal();
 });
+
+$('#new-campaign-form')?.addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const values = new FormData(form);
+  button.disabled = true;
+  try {
+    await mutate('/api/campaigns', 'POST', {
+      name: values.get('name'),
+      captionPhrase: values.get('captionPhrase'),
+      requiredMention: values.get('requiredMention'),
+      maxHashtags: Number(values.get('maxHashtags')),
+      requiredPhrases: String(values.get('requiredPhrases') || '').split(/\r?\n/).map(value => value.trim()).filter(Boolean)
+    }, 'Campaign created and selected.');
+    $('#new-campaign-dialog').close();
+    form.reset();
+  } catch (_error) {
+    // The request helper already shows the server error.
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$$('[data-close-campaign]').forEach(button => button.addEventListener('click', () => $('#new-campaign-dialog').close()));
 
 $('#campaign-caption-form')?.addEventListener('submit', async event => {
   event.preventDefault();
@@ -2256,11 +2291,38 @@ $('#campaign-caption-form')?.addEventListener('submit', async event => {
       hashtags: $('#campaign-caption-hashtags').value
     }, 'Compliant caption generated.');
     $('#campaign-caption-preview').textContent = result.result.text;
+    $('#campaign-caption-preview').dataset.postCaption = result.result.text;
+    $('#campaign-caption-preview').dataset.campaignId = campaign.id;
     $('#campaign-caption-status').textContent = `${result.result.validation.hashtagCount} hashtags · valid`;
     $('#campaign-caption-status').className = 'status success';
   } catch (error) {
     $('#campaign-caption-status').textContent = 'Caption needs fixes';
     $('#campaign-caption-status').className = 'status warning';
+  }
+});
+
+['#campaign-caption-body', '#campaign-caption-disclosure', '#campaign-caption-hashtags'].forEach(selector => {
+  for (const eventName of ['input', 'change']) $(selector)?.addEventListener(eventName, () => {
+    delete $('#campaign-caption-preview').dataset.postCaption;
+    $('#campaign-caption-status').textContent = 'Generate again after changes';
+    $('#campaign-caption-status').className = 'status warning';
+  });
+});
+
+$('#campaign-asset-list')?.addEventListener('submit', async event => {
+  const form = event.target.closest('[data-campaign-rights-form]');
+  if (!form) return;
+  event.preventDefault();
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    await mutate(`/api/campaigns/${encodeURIComponent(activeCampaign().id)}/source-assets/${encodeURIComponent(form.dataset.campaignRightsForm)}/rights`, 'PUT', {
+      confirmed: form.elements.confirmed.checked
+    }, 'Rights confirmation recorded.');
+  } catch (_error) {
+    // The request helper already shows the server error.
+  } finally {
+    button.disabled = false;
   }
 });
 
@@ -2270,7 +2332,12 @@ $('#campaign-asset-list')?.addEventListener('click', async event => {
   button.disabled = true;
   button.textContent = 'Analyzing…';
   try {
-    const result = await mutate(`/api/campaigns/${encodeURIComponent(activeCampaign().id)}/source-assets/${encodeURIComponent(button.dataset.analyzeCampaignAsset)}/analyze`, 'POST', {}, 'Highlight analysis completed.');
+    const response = await api(`/api/campaigns/${encodeURIComponent(activeCampaign().id)}/source-assets/${encodeURIComponent(button.dataset.analyzeCampaignAsset)}/analyze`, {
+      method: 'POST',
+      body: JSON.stringify({})
+    });
+    const result = response.result;
+    showToast('Camera-cut analysis completed.');
     const proposals = result.result?.proposals || [];
     const proposalText = proposals.map(proposal => `${proposal.startSeconds}s · ${proposal.duration}s · ${proposal.rationale}`).join('\n') || 'No eligible 10–30 second windows found.';
     showToast(proposalText, proposals.length ? 'success' : 'error');
@@ -2278,20 +2345,28 @@ $('#campaign-asset-list')?.addEventListener('click', async event => {
       const card = button.closest('.campaign-asset');
       card.insertAdjacentHTML('beforeend', `<div class="campaign-proposals"><button type="button" class="button primary small" data-render-campaign-batch="${escapeHTML(button.dataset.analyzeCampaignAsset)}" data-proposals="${escapeHTML(JSON.stringify(proposals))}">Render all highlights</button>${proposals.slice(0, 5).map(proposal => `<button type="button" class="button secondary small" data-render-campaign-clip="${escapeHTML(button.dataset.analyzeCampaignAsset)}" data-start="${proposal.startSeconds}" data-duration="${proposal.duration}">Render ${proposal.duration}s clip</button>`).join('')}</div>`);
     }
-  } catch (_error) { /* toast already shown */ }
+  } catch (error) { showToast(error.message, 'error'); }
   finally { button.disabled = false; button.textContent = 'Analyze highlights'; }
 });
 
 $('#campaign-asset-list')?.addEventListener('click', async event => {
   const batchButton = event.target.closest('[data-render-campaign-batch]');
   if (batchButton) {
-    const captionText = prompt('Caption text for the clips', 'Highlight moment');
-    if (captionText === null) return;
+    const campaign = activeCampaign();
+    const preview = $('#campaign-caption-preview');
+    const postCaption = preview.dataset.campaignId === campaign.id ? preview.dataset.postCaption : '';
+    if (!postCaption) return showToast('Generate the compliant post caption before rendering.', 'error');
     batchButton.disabled = true;
     batchButton.textContent = 'Rendering batch…';
     try {
       const proposals = JSON.parse(batchButton.dataset.proposals || '[]');
-      const result = await mutate(`/api/campaigns/${encodeURIComponent(activeCampaign().id)}/clips/render-batch`, 'POST', { assetId: batchButton.dataset.renderCampaignBatch, proposals, captionText }, 'Batch render queued.');
+      const result = await mutate(`/api/campaigns/${encodeURIComponent(campaign.id)}/clips/render-batch`, 'POST', {
+        assetId: batchButton.dataset.renderCampaignBatch,
+        proposals,
+        postCaption,
+        subtitleText: $('#campaign-subtitle-body').value,
+        layout: $('#campaign-clip-layout').value
+      }, 'Batch render queued.');
       await watchCampaignJob(result.job.id);
     } catch (_error) { /* toast already shown */ }
     finally { batchButton.disabled = false; batchButton.textContent = 'Render all highlights'; }
@@ -2299,10 +2374,19 @@ $('#campaign-asset-list')?.addEventListener('click', async event => {
   }
   const button = event.target.closest('[data-render-campaign-clip]');
   if (!button) return;
-  const captionText = prompt('Caption text for the clip', 'Highlight moment');
-  if (captionText === null) return;
+  const campaign = activeCampaign();
+  const preview = $('#campaign-caption-preview');
+  const postCaption = preview.dataset.campaignId === campaign.id ? preview.dataset.postCaption : '';
+  if (!postCaption) return showToast('Generate the compliant post caption before rendering.', 'error');
   try {
-    const result = await mutate(`/api/campaigns/${encodeURIComponent(activeCampaign().id)}/clips/render`, 'POST', { assetId: button.dataset.renderCampaignClip, startSeconds: Number(button.dataset.start), duration: Number(button.dataset.duration), captionText }, 'Campaign clip rendered.');
+    const result = await mutate(`/api/campaigns/${encodeURIComponent(campaign.id)}/clips/render`, 'POST', {
+      assetId: button.dataset.renderCampaignClip,
+      startSeconds: Number(button.dataset.start),
+      duration: Number(button.dataset.duration),
+      postCaption,
+      subtitleText: $('#campaign-subtitle-body').value,
+      layout: $('#campaign-clip-layout').value
+    }, 'Campaign clip rendered.');
     const outputPath = result.result?.outputPath;
     if (outputPath) {
       setCampaignComplianceOutputs([outputPath]);

@@ -29,8 +29,8 @@
   const VIEW_META = {
     overview: ['STUDIO HOME', 'Know what happens next.', 'Home'],
     operator: ['CREATE', 'Make a video from a topic.', 'Create'],
-    clip: ['CLIP TO SHORTS', 'Turn a long video into Shorts.', 'Quick clip'],
-    campaign: ['CLIP TO SHORTS', 'Build a campaign-ready video.', 'Campaign clips'],
+    clip: ['CLIP TO SHORTS', 'Turn a long video into a Short.', 'My channel'],
+    campaign: ['CLIP TO SHORTS', 'Campaign mode adds caption and export checks.', 'Clip'],
     templates: ['TEMPLATE MAKER', 'Repeatable formats, coming soon.', 'Template Maker'],
     pipeline: ['LIBRARY & PUBLISH', 'From idea to published.', 'Review'],
     calendar: ['LIBRARY & PUBLISH', 'Plan before you generate.', 'Calendar'],

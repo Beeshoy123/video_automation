@@ -61,7 +61,10 @@ function registerClipRoutes({ app, quickClips, requireAPIKey }) {
   }));
 
   app.post('/api/clips/sources/:sourceId/analyze', protect, handle(async (req, res) => {
-    res.json({ success: true, ...await quickClips.analyze(req.params.sourceId, req.body || {}) });
+    const result = req.body?.mode === 'scoreboard'
+      ? await quickClips.analyzeScoreboard(req.params.sourceId, req.body || {})
+      : await quickClips.analyze(req.params.sourceId, req.body || {});
+    res.json({ success: true, ...result });
   }));
 
   app.post('/api/clips/sources/:sourceId/render', protect, handle(async (req, res) => {

@@ -4,21 +4,19 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { spawn } = require('child_process');
 const { pipeline } = require('stream/promises');
 const { Transform } = require('stream');
-const { getFFmpegPath, probeMedia } = require('./ffmpeg');
-const { buildAss, CAPTION_STYLES } = require('./clip-captions');
-const geometry = require('../dashboard/clip-geometry');
+const { getFFmpegPath, probeMedia, runFFmpeg } = require('./ffmpeg');
+const { finding, framing, captions, rendering } = require('./clip-engine');
+const { CAPTION_STYLES } = captions;
 const linkImport = require('./link-import');
+const { findSceneMoments } = require('./clip-engine/scene-finding');
+const { findScoreMoments } = require('./clip-engine/scoreboard-finding');
 
 const EXTENSIONS = ['.mp4', '.mov', '.m4v', '.webm'];
 const SOURCE_ID = /^src_[0-9a-f]{32}$/;
 const CLIP_FILE = /^clip-\d+-[0-9a-f]{6}\.mp4$/;
-const MIN_SECONDS = 5;
-const MAX_SECONDS = 60;
-const BIN_SECONDS = 0.5;
-const SAMPLE_RATE = 8000;
+const { MIN_SECONDS, MAX_SECONDS, BIN_SECONDS } = finding;
 
 const invalid = (message, status = 400) => Object.assign(new Error(message), { status });
 const clamp = (value, min, max, fallback) => {
@@ -26,52 +24,13 @@ const clamp = (value, min, max, fallback) => {
   return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
 };
 
-// Loudest non-overlapping windows. Loudness is the only signal: it does not understand speech.
-function suggestWindows(levels, duration, clipSeconds = 30, maxClips = 5) {
-  const length = Math.min(duration, clamp(clipSeconds, MIN_SECONDS, MAX_SECONDS, 30));
-  const loudest = levels.reduce((max, level) => Math.max(max, level), 0);
-  if (!loudest || !(duration > 0)) return [];
-  const size = Math.min(levels.length, Math.max(1, Math.round(length / BIN_SECONDS)));
-  const sums = [0];
-  for (const level of levels) sums.push(sums[sums.length - 1] + level);
-  const candidates = [];
-  for (let index = 0; index + size <= levels.length; index += 1) {
-    let peak = 0;
-    for (let offset = index; offset < index + size; offset += 1) peak = Math.max(peak, levels[offset]);
-    const start = Math.min(index * BIN_SECONDS, Math.max(0, duration - length));
-    candidates.push({ start, score: ((sums[index + size] - sums[index]) / size) * 0.65 + peak * 0.35 });
-  }
-  candidates.sort((a, b) => b.score - a.score || a.start - b.start);
-  const chosen = [];
-  for (const candidate of candidates) {
-    if (chosen.length >= maxClips || candidate.score <= 0) break;
-    if (chosen.some(other => Math.abs(other.start - candidate.start) < length - 0.001)) continue;
-    chosen.push(candidate);
-  }
-  const top = chosen.length ? chosen[0].score : 1;
-  // Near-silent stretches are not worth suggesting.
-  return chosen.filter(window => window.score >= top * 0.1).map(window => ({
-    start: Number(window.start.toFixed(2)),
-    duration: Number(length.toFixed(2)),
-    loudness: Math.round((window.score / top) * 100)
-  }));
-}
-
-function downsample(levels, points = 240) {
-  if (levels.length <= points) return levels.map(level => Number(level.toFixed(4)));
-  return Array.from({ length: points }, (_, index) => {
-    const from = Math.floor(index * levels.length / points);
-    const to = Math.max(from + 1, Math.floor((index + 1) * levels.length / points));
-    return Number(Math.max(...levels.slice(from, to)).toFixed(4));
-  });
-}
-
 class QuickClipService {
   constructor(rootDir, options = {}) {
     this.root = path.resolve(rootDir, 'data', 'clips');
     this.fontsDir = path.resolve(__dirname, '..', 'dashboard', 'fonts');
     this.maxUploadBytes = Number(options.maxUploadBytes || Number(process.env.MAX_CLIP_UPLOAD_GB || 4) * 1024 ** 3);
     this.downloader = options.downloader; // defaults to yt-dlp
+    this.db = options.db || null;
   }
 
   ffmpegPath() {
@@ -191,38 +150,82 @@ class QuickClipService {
 
   // ----- loudness analysis -----
   async audioLevels(filePath) {
-    const samplesPerBin = SAMPLE_RATE * BIN_SECONDS;
-    const levels = [];
-    let sum = 0;
-    let count = 0;
-    let carry = null;
-    await this.run(['-v', 'error', '-i', filePath, '-map', '0:a:0', '-ac', '1', '-ar', String(SAMPLE_RATE), '-f', 's16le', '-'], {
-      onData: chunk => {
-        const data = carry ? Buffer.concat([carry, chunk]) : chunk;
-        const whole = data.length - (data.length % 2);
-        for (let offset = 0; offset < whole; offset += 2) {
-          const sample = data.readInt16LE(offset) / 32768;
-          sum += sample * sample;
-          count += 1;
-          if (count === samplesPerBin) {
-            levels.push(Math.sqrt(sum / count));
-            sum = 0;
-            count = 0;
-          }
-        }
-        carry = whole < data.length ? data.subarray(whole) : null;
-      }
-    });
-    if (count) levels.push(Math.sqrt(sum / count));
-    return levels;
+    return finding.audioLevels(filePath, this.run.bind(this));
   }
 
   async analyze(sourceId, { clipSeconds = 30, maxClips = 5 } = {}) {
     const source = await this.getSource(sourceId);
-    if (!source.hasAudio) return { waveform: [], suggestions: [], note: 'This video has no sound, so pick the clip times yourself.' };
-    const levels = await this.audioLevels(path.join(this.folder(sourceId), source.file));
-    const suggestions = suggestWindows(levels, source.duration, clipSeconds, clamp(maxClips, 1, 10, 5));
-    return { waveform: downsample(levels), suggestions, note: suggestions.length ? null : 'The sound is silent, so pick the clip times yourself.' };
+    const limit = clamp(maxClips, 1, 10, 5);
+    const sceneSuggestions = await this.findSceneSuggestions(source, limit);
+    const levels = source.hasAudio ? await this.audioLevels(path.join(this.folder(sourceId), source.file)) : [];
+    const audioSuggestions = source.hasAudio
+      ? finding.findLoudMoments(levels, source.duration, clipSeconds, limit)
+      : [];
+    const suggestions = await this.addThumbnails(
+      source,
+      sceneSuggestions || audioSuggestions,
+      sceneSuggestions ? null : path.join(this.folder(sourceId), source.file)
+    );
+    return {
+      waveform: finding.downsample(levels),
+      suggestions,
+      method: sceneSuggestions ? 'scenes' : 'loudness',
+      note: sceneSuggestions
+        ? 'Using the saved scene timings from this app-made video.'
+        : !source.hasAudio
+          ? 'This video has no sound, so pick the clip times yourself.'
+          : suggestions.length ? null : 'The sound is silent, so pick the clip times yourself.'
+    };
+  }
+
+  async analyzeScoreboard(sourceId, { scoreBox, maxClips = 5 } = {}) {
+    const source = await this.getSource(sourceId);
+    const filePath = path.join(this.folder(sourceId), source.file);
+    const suggestions = await findScoreMoments({
+      filePath,
+      box: scoreBox,
+      width: source.width,
+      height: source.height,
+      duration: source.duration,
+      run: this.run.bind(this),
+      maxClips: clamp(maxClips, 1, 10, 5)
+    });
+    const withThumbnails = await this.addThumbnails(source, suggestions, filePath);
+    return {
+      suggestions: withThumbnails,
+      method: 'scoreboard',
+      note: suggestions.length ? null : 'No stable score changes were found in that box.'
+    };
+  }
+
+  async findSceneSuggestions(source, maxClips) {
+    if (!this.db?.getPipelineOverview || !this.db?.getProductionBundle) return null;
+    const sourceName = path.basename(source.name).toLowerCase();
+    const productions = await this.db.getPipelineOverview(200);
+    const production = productions.find(item => {
+      const id = String(item.id || '').toLowerCase();
+      const finalName = path.basename(String(item.assets?.finalVideo?.path || '')).toLowerCase();
+      return item.hasVideo && (
+        sourceName === finalName
+        || (id && sourceName.startsWith(`${id}_`))
+      );
+    });
+    if (!production) return null;
+    const bundle = await this.db.getProductionBundle(production.id);
+    const suggestions = findSceneMoments(bundle?.scenes || [], source.duration, maxClips);
+    return suggestions.length ? suggestions : null;
+  }
+
+  async addThumbnails(source, suggestions, filePath) {
+    const thumbnails = [];
+    if (suggestions.length && !filePath) filePath = path.join(this.folder(source.id), source.file);
+    for (const suggestion of suggestions) {
+      thumbnails.push({
+        ...suggestion,
+        thumbnail: await rendering.frameThumbnail({ filePath, time: suggestion.start, run: this.run.bind(this) })
+      });
+    }
+    return thumbnails;
   }
 
   // ----- rendering -----
@@ -238,7 +241,7 @@ class QuickClipService {
     return {
       start,
       duration,
-      layout: geometry.LAYOUTS.includes(input.layout) ? input.layout : 'fill',
+      layout: framing.LAYOUTS.includes(input.layout) ? input.layout : 'fill',
       panX: clamp(input.panX, 0, 100, 50),
       zoom: clamp(input.zoom, 1, 2, 1),
       banner: String(input.banner || '').slice(0, 80),
@@ -252,82 +255,32 @@ class QuickClipService {
   }
 
   buildFilter(source, settings, { assFile, fontsDir }) {
-    const f = geometry.frame(source.width, source.height, settings);
-    const picture = `scale=${f.width}:${f.height},crop=${f.cropWidth}:${f.cropHeight}:${f.cropX}:${f.cropY}`;
-    let chain;
-    if (settings.layout === 'blur') {
-      // Blurred at quarter size (much faster), darkened, then scaled back up.
-      chain = '[0:v]split[back][front];'
-        + '[back]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,gblur=sigma=11,colorchannelmixer=rr=0.55:gg=0.55:bb=0.55,scale=1080:1920[bg];'
-        + `[front]${picture}[fg];[bg][fg]overlay=${f.padX}:${f.padY}`;
-    } else {
-      chain = `[0:v]${picture}`;
-      if (f.cropWidth < geometry.OUTPUT_WIDTH || f.cropHeight < geometry.OUTPUT_HEIGHT) chain += `,pad=1080:1920:${f.padX}:${f.padY}:black`;
-    }
-    chain += ',setsar=1,fps=30';
-    if (settings.progressBar) {
-      chain += `,drawbox=x=0:y=1904:w=1080:h=16:color=white@0.22:t=fill[base];color=c=0xff3b5c:s=1080x16:r=30:d=${settings.duration}[bar];`
-        + `[base][bar]overlay=x='-1080+1080*t/${settings.duration}':y=1904:shortest=1`;
-    }
-    return `${chain},subtitles=${assFile}:fontsdir=${fontsDir},format=yuv420p[out]`;
+    return rendering.buildFilter(source, settings, { assFile, fontsDir });
   }
 
   async render(sourceId, input, { onProgress } = {}) {
     const source = await this.getSource(sourceId);
     const settings = this.cleanSettings(source, input);
     const folder = this.folder(sourceId);
-    const file = `clip-${Date.now()}-${crypto.randomBytes(3).toString('hex')}.mp4`;
-    const assFile = file.replace('.mp4', '.ass');
-    // Written under another name until it is complete, so a half-made clip is never listed.
-    const partFile = file.replace('.mp4', '.part.mp4');
-    await this.removeLeftovers(folder);
-    await fs.promises.writeFile(path.join(folder, assFile), buildAss({ ...settings, startSeconds: settings.start }));
-    // FFmpeg runs inside the source folder with relative names, so drive letters and spaces
-    // never need escaping inside the filter.
-    const fontsDir = path.relative(folder, this.fontsDir).replaceAll('\\', '/');
-    const args = [
-      '-y', '-v', 'error', '-nostats', '-progress', 'pipe:1',
-      '-ss', String(settings.start), '-t', String(settings.duration), '-i', source.file,
-      '-filter_complex', this.buildFilter(source, settings, { assFile, fontsDir }),
-      '-map', '[out]', '-map', '0:a:0?', '-map_metadata', '-1', '-t', String(settings.duration),
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
-      '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-movflags', '+faststart', partFile
-    ];
-    try {
-      await this.run(args, {
-        cwd: folder,
-        onData: chunk => {
-          const times = [...String(chunk).matchAll(/out_time_us=(\d+)/g)];
-          if (times.length && onProgress) onProgress(Math.min(99, Math.round(Number(times.at(-1)[1]) / 1e4 / settings.duration)));
-        }
-      });
-      await fs.promises.rename(path.join(folder, partFile), path.join(folder, file));
-    } catch (error) {
-      await fs.promises.rm(path.join(folder, partFile), { force: true });
-      throw error;
-    } finally {
-      await fs.promises.rm(path.join(folder, assFile), { force: true });
-    }
-    return { sourceId, file, start: settings.start, duration: settings.duration };
+    return rendering.renderClip({
+      sourceId,
+      source,
+      settings,
+      folder,
+      fontsDir: this.fontsDir,
+      run: this.run.bind(this),
+      onProgress
+    });
   }
 
   // Files from a render that was cut off (app closed mid-way). Renders run one at a time.
   async removeLeftovers(folder) {
-    const names = await fs.promises.readdir(folder);
-    await Promise.all(names.filter(name => /\.(part\.mp4|ass)$/.test(name))
-      .map(name => fs.promises.rm(path.join(folder, name), { force: true })));
+    return rendering.removeLeftovers(folder);
   }
 
   run(args, { cwd, onData } = {}) {
-    return new Promise((resolve, reject) => {
-      const child = spawn(this.ffmpegPath(), args, { cwd, windowsHide: true });
-      let errors = '';
-      child.stdout.on('data', chunk => onData?.(chunk));
-      child.stderr.on('data', chunk => { errors = (errors + chunk).slice(-4000); });
-      child.on('error', reject);
-      child.on('close', code => (code === 0 ? resolve() : reject(new Error(`FFmpeg failed: ${errors.trim().split('\n').slice(-3).join(' ') || `exit code ${code}`}`))));
-    });
+    return runFFmpeg(args, { cwd, onData, ffmpegPath: this.ffmpegPath() });
   }
 }
 
-module.exports = { QuickClipService, suggestWindows, MIN_SECONDS, MAX_SECONDS, BIN_SECONDS };
+module.exports = { QuickClipService, suggestWindows: finding.suggestWindows, MIN_SECONDS, MAX_SECONDS, BIN_SECONDS };

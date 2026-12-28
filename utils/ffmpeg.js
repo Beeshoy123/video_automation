@@ -1,5 +1,5 @@
 // ENGINE: FFmpeg & Cut · used by: Create from Scratch, Clip to Shorts, Library & Publish
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const fsSync = require('fs');
 const { promisify } = require('util');
 
@@ -52,8 +52,65 @@ async function checkFFmpeg() {
   }
 }
 
-async function runFFmpeg(args) {
-  return execFileAsync(getFFmpegPath(), args, { maxBuffer: 32 * 1024 * 1024 });
+function runFFmpeg(args, options = {}) {
+  const maxBuffer = options.maxBuffer || 32 * 1024 * 1024;
+  if (!options.cwd && !options.onData && !options.ffmpegPath) {
+    return execFileAsync(getFFmpegPath(), args, { maxBuffer });
+  }
+
+  return new Promise((resolve, reject) => {
+    const child = spawn(options.ffmpegPath || getFFmpegPath(), args, { cwd: options.cwd, windowsHide: true });
+    const stdout = [];
+    const stderr = [];
+    let stdoutBytes = 0;
+    let stderrBytes = 0;
+    let failure = null;
+    let settled = false;
+    const retain = (chunks, bytes, chunk, stream) => {
+      const total = bytes + chunk.length;
+      if (total > maxBuffer) {
+        failure = new Error(`FFmpeg ${stream} output exceeded its ${maxBuffer} byte limit`);
+        child.kill();
+        return total;
+      }
+      chunks.push(chunk);
+      return total;
+    };
+
+    child.stdout.on('data', chunk => {
+      if (options.onData) {
+        try {
+          options.onData(chunk);
+        } catch (error) {
+          failure = error;
+          child.kill();
+        }
+      } else {
+        stdoutBytes = retain(stdout, stdoutBytes, chunk, 'standard output');
+      }
+    });
+    child.stderr.on('data', chunk => { stderrBytes = retain(stderr, stderrBytes, chunk, 'standard error'); });
+    child.on('error', error => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    });
+    child.on('close', code => {
+      if (settled) return;
+      settled = true;
+      const output = Buffer.concat(stdout).toString('utf8');
+      const errors = Buffer.concat(stderr).toString('utf8');
+      if (failure) return reject(failure);
+      if (code !== 0) {
+        const error = new Error(`FFmpeg failed: ${errors.trim().split(/\r?\n/).slice(-3).join(' ') || `exit code ${code}`}`);
+        error.code = code;
+        error.stdout = output;
+        error.stderr = errors;
+        return reject(error);
+      }
+      return resolve({ stdout: output, stderr: errors });
+    });
+  });
 }
 
 async function getMediaDuration(filePath) {

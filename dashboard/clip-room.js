@@ -15,7 +15,7 @@
 
   const MIN_SECONDS = 5;
   const MAX_SECONDS = 60;
-  const state = { sources: [], source: null, suggestions: [], waveform: [], start: 0, length: 30, layout: 'fill', captions: [], localUrls: new Map(), busy: false, drawing: false, analysis: 0 };
+  const state = { sources: [], source: null, suggestions: [], waveform: [], scoreBox: null, scoreDraft: null, scoreBoxMode: false, scoreStart: null, start: 0, length: 30, layout: 'fill', captions: [], localUrls: new Map(), busy: false, drawing: false, analysis: 0 };
 
   // ----- remembered work (this browser only) -----
   const STORE = 'clipRoom.v1';
@@ -47,7 +47,8 @@
       captions: state.captions,
       script: q('#qc-script').value,
       suggestions: state.suggestions,
-      waveform: state.waveform
+      waveform: state.waveform,
+      scoreBox: state.scoreBox
     });
   }
 
@@ -109,6 +110,10 @@
     state.source = source;
     state.suggestions = [];
     state.waveform = [];
+    state.scoreBox = null;
+    state.scoreDraft = null;
+    state.scoreBoxMode = false;
+    state.scoreStart = null;
     state.captions = [];
     state.start = 0;
     state.length = source ? Math.min(Number(q('#qc-length').value), source.duration, MAX_SECONDS) : 30;
@@ -117,12 +122,16 @@
     q('#qc-script').value = saved?.script || '';
     if (saved) {
       state.captions = Array.isArray(saved.captions) ? saved.captions : [];
-      state.suggestions = Array.isArray(saved.suggestions) ? saved.suggestions : [];
+      state.suggestions = Array.isArray(saved.suggestions)
+        ? saved.suggestions.filter(item => item && typeof item.thumbnail === 'string' && item.thumbnail.startsWith('data:image/jpeg;base64,'))
+        : [];
       state.waveform = Array.isArray(saved.waveform) ? saved.waveform : [];
+      state.scoreBox = saved.scoreBox && typeof saved.scoreBox === 'object' ? saved.scoreBox : null;
       state.length = clamp(Number(saved.length) || state.length, Math.min(MIN_SECONDS, source.duration), Math.min(MAX_SECONDS, source.duration));
       state.start = clamp(Number(saved.start) || 0, 0, Math.max(0, source.duration - state.length));
     }
     q('#qc-suggestions').classList.remove('hidden');
+    q('#qc-analysis-note').textContent = '';
     q('#qc-analyze').textContent = 'Find loud moments';
     q('#qc-empty').classList.toggle('hidden', Boolean(source));
     q('#qc-empty').textContent = source ? '' : 'Add a video to start.';
@@ -136,6 +145,10 @@
       video.load();
     }
     for (const id of ['#qc-analyze', '#qc-delete', '#qc-play', '#qc-render', '#qc-here', '#qc-end-here']) q(id).disabled = !source;
+    q('#qc-score-mode').disabled = !source;
+    q('#qc-score-detect').disabled = !source || !state.scoreBox;
+    q('#qc-score-mode').setAttribute('aria-pressed', 'false');
+    q('#qc-score-status').textContent = state.scoreBox ? 'Score box selected. You can draw it again or find changes.' : 'No score box selected.';
     q('#qc-render').textContent = source ? 'Make clip' : 'Add a video first';
     syncTrim();
     renderSuggestions();
@@ -213,21 +226,26 @@
   }
 
   // ----- moments -----
-  async function analyze({ keepSelection = false } = {}) {
+  async function analyze({ keepSelection = false, mode = 'audio' } = {}) {
     const source = state.source;
     if (!source) return;
     state.analysis += 1;
     const request = state.analysis;
     // Old suggestions have the old length, so hide them until the new ones arrive.
     q('#qc-suggestions').classList.toggle('hidden', keepSelection);
-    const button = q('#qc-analyze');
+    const button = mode === 'scoreboard' ? q('#qc-score-detect') : q('#qc-analyze');
     button.disabled = true;
-    button.textContent = 'Listening…';
+    const originalText = button.textContent;
+    button.textContent = mode === 'scoreboard' ? 'Checking score…' : 'Listening…';
     try {
-      const result = await api(`${sourceUrl(source.id)}/analyze`, { method: 'POST', body: JSON.stringify({ clipSeconds: Number(q('#qc-length').value), maxClips: Number(q('#qc-max').value) }) });
+      const body = mode === 'scoreboard'
+        ? { mode, scoreBox: state.scoreBox, maxClips: Number(q('#qc-max').value) }
+        : { clipSeconds: Number(q('#qc-length').value), maxClips: Number(q('#qc-max').value) };
+      const result = await api(`${sourceUrl(source.id)}/analyze`, { method: 'POST', body: JSON.stringify(body) });
       if (request !== state.analysis) return;
       state.suggestions = result.suggestions;
-      state.waveform = result.waveform;
+      if (Array.isArray(result.waveform)) state.waveform = result.waveform;
+      q('#qc-analysis-note').textContent = result.note || (result.method === 'scenes' ? 'Suggestions use this video’s saved scene timings.' : '');
       if (result.note) showToast(result.note, 'error');
       renderSuggestions();
       if (result.suggestions.length && !keepSelection) choose(result.suggestions[0]);
@@ -235,8 +253,8 @@
       save();
     } finally {
       if (request === state.analysis) {
-        button.disabled = !state.source;
-        button.textContent = 'Find loud moments';
+        button.disabled = !state.source || (mode === 'scoreboard' && !state.scoreBox);
+        button.textContent = originalText;
         q('#qc-suggestions').classList.remove('hidden');
       }
     }
@@ -251,9 +269,12 @@
   }
 
   function renderSuggestions() {
-    q('#qc-suggestions').innerHTML = state.suggestions.map((item, index) =>
-      `<button type="button" class="qc-item${Math.abs(item.start - state.start) < 0.05 ? ' active' : ''}" data-qc-moment="${index}"><span>Moment ${index + 1}<br><small>${fmt(item.start)} – ${fmt(item.start + item.duration)}</small></span><small title="Loudness compared with the loudest moment">${item.loudness}% loud</small></button>`
-    ).join('');
+    q('#qc-suggestions').innerHTML = state.suggestions.map((item, index) => {
+      const thumbnail = typeof item.thumbnail === 'string' && item.thumbnail.startsWith('data:image/jpeg;base64,')
+        ? `<img src="${escapeHTML(item.thumbnail)}" alt="Video frame at ${fmt(item.start)}">`
+        : '<span class="qc-suggestion-placeholder" aria-hidden="true"></span>';
+      return `<button type="button" class="qc-item qc-suggestion${Math.abs(item.start - state.start) < 0.05 ? ' active' : ''}" data-qc-moment="${index}">${thumbnail}<span class="qc-suggestion-copy"><strong>Moment ${index + 1} · ${fmt(item.start)} – ${fmt(item.start + item.duration)}</strong><small>${escapeHTML(item.reason || '')}</small></span></button>`;
+    }).join('');
   }
 
   // ----- trim -----
@@ -425,6 +446,62 @@
     lines.forEach((line, row) => paint.fillText(line, canvas.width / 2, 55 + row * lineHeight + lineHeight / 2 + 22 * font.drop * 0.4));
   }
 
+  function canvasPoint(event) {
+    const bounds = canvas.getBoundingClientRect();
+    return {
+      x: clamp((event.clientX - bounds.left) * canvas.width / bounds.width, 0, canvas.width),
+      y: clamp((event.clientY - bounds.top) * canvas.height / bounds.height, 0, canvas.height)
+    };
+  }
+
+  function previewBox(box) {
+    const source = state.source;
+    if (!source || !box) return null;
+    const frame = clipGeometry.frame(source.width, source.height, settings());
+    const x = (box.x * frame.width + frame.cropX - frame.padX) / 2;
+    const y = (box.y * frame.height + frame.cropY - frame.padY) / 2;
+    return {
+      x,
+      y,
+      width: box.width * frame.width / 2,
+      height: box.height * frame.height / 2
+    };
+  }
+
+  function setScoreBox(rect) {
+    const source = state.source;
+    if (!source || rect.width < 8 || rect.height < 8) throw new Error('Make the score box bigger, then try again.');
+    const frame = clipGeometry.frame(source.width, source.height, settings());
+    const left = (rect.x * 2 - frame.padX + frame.cropX) / frame.width;
+    const top = (rect.y * 2 - frame.padY + frame.cropY) / frame.height;
+    const right = ((rect.x + rect.width) * 2 - frame.padX + frame.cropX) / frame.width;
+    const bottom = ((rect.y + rect.height) * 2 - frame.padY + frame.cropY) / frame.height;
+    if (left < 0 || top < 0 || right > 1 || bottom > 1 || right <= left || bottom <= top) {
+      throw new Error('Keep the box over the video picture, not the empty sides.');
+    }
+    state.scoreBox = { x: left, y: top, width: right - left, height: bottom - top };
+    state.scoreDraft = null;
+    state.scoreStart = null;
+    state.scoreBoxMode = false;
+    q('#qc-score-detect').disabled = false;
+    q('#qc-score-status').textContent = 'Score box selected. Find score changes when you are ready.';
+    q('#qc-score-mode').setAttribute('aria-pressed', 'false');
+    q('#qc-score-mode').textContent = 'Draw score box';
+    canvas.classList.remove('score-box-selecting');
+    save();
+  }
+
+  function drawScoreBox() {
+    const box = state.scoreDraft || previewBox(state.scoreBox);
+    if (!box || box.width <= 0 || box.height <= 0) return;
+    paint.save();
+    paint.strokeStyle = '#ffc247';
+    paint.lineWidth = 2;
+    paint.setLineDash([6, 4]);
+    paint.strokeRect(box.x, box.y, box.width, box.height);
+    paint.restore();
+  }
+
   function drawFrame() {
     const options = settings();
     paint.fillStyle = '#000';
@@ -446,6 +523,7 @@
       paint.fillStyle = '#ff3b5c';
       paint.fillRect(0, 952, canvas.width * clamp((time - state.start) / state.length, 0, 1), 8);
     }
+    drawScoreBox();
     q('#qc-time').textContent = `${fmt(time - state.start)} / ${fmt(state.length)}`;
   }
 
@@ -598,6 +676,72 @@
     } catch (error) { fail(error); }
   });
   q('#qc-analyze').addEventListener('click', () => analyze().catch(fail));
+  q('#qc-score-mode').addEventListener('click', () => {
+    state.scoreBoxMode = !state.scoreBoxMode;
+    state.scoreStart = null;
+    state.scoreDraft = null;
+    q('#qc-score-mode').setAttribute('aria-pressed', String(state.scoreBoxMode));
+    q('#qc-score-mode').textContent = state.scoreBoxMode ? 'Cancel drawing' : 'Draw score box';
+    q('#qc-score-status').textContent = state.scoreBoxMode ? 'Drag around the score in the preview.' : state.scoreBox ? 'Score box selected.' : 'No score box selected.';
+    canvas.classList.toggle('score-box-selecting', state.scoreBoxMode);
+    if (state.scoreBoxMode) canvas.focus();
+  });
+  q('#qc-score-coordinate-form').addEventListener('submit', event => {
+    event.preventDefault();
+    const x = Number(q('#qc-score-x').value);
+    const y = Number(q('#qc-score-y').value);
+    const width = Number(q('#qc-score-width').value);
+    const height = Number(q('#qc-score-height').value);
+    if (x + width > 100 || y + height > 100) return fail(new Error('Keep the score box inside the preview.'));
+    try {
+      setScoreBox({
+        x: x / 100 * canvas.width,
+        y: y / 100 * canvas.height,
+        width: width / 100 * canvas.width,
+        height: height / 100 * canvas.height
+      });
+    } catch (error) { fail(error); }
+  });
+  q('#qc-score-detect').addEventListener('click', () => analyze({ mode: 'scoreboard' }).catch(fail));
+  canvas.addEventListener('pointerdown', event => {
+    if (!state.scoreBoxMode || !state.source) return;
+    event.preventDefault();
+    state.scoreStart = canvasPoint(event);
+    state.scoreDraft = { ...state.scoreStart, width: 0, height: 0 };
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (!state.scoreBoxMode || !state.scoreStart) return;
+    const point = canvasPoint(event);
+    state.scoreDraft = {
+      x: Math.min(state.scoreStart.x, point.x),
+      y: Math.min(state.scoreStart.y, point.y),
+      width: Math.abs(point.x - state.scoreStart.x),
+      height: Math.abs(point.y - state.scoreStart.y)
+    };
+  });
+  canvas.addEventListener('pointerup', event => {
+    if (!state.scoreBoxMode || !state.scoreStart) return;
+    const point = canvasPoint(event);
+    const rect = {
+      x: Math.min(state.scoreStart.x, point.x),
+      y: Math.min(state.scoreStart.y, point.y),
+      width: Math.abs(point.x - state.scoreStart.x),
+      height: Math.abs(point.y - state.scoreStart.y)
+    };
+    try {
+      setScoreBox(rect);
+      state.scoreBoxMode = false;
+    } catch (error) {
+      state.scoreDraft = null;
+      state.scoreStart = null;
+      fail(error);
+    }
+  });
+  canvas.addEventListener('pointercancel', () => {
+    state.scoreDraft = null;
+    state.scoreStart = null;
+  });
   q('#qc-suggestions').addEventListener('click', event => {
     const item = event.target.closest('[data-qc-moment]');
     if (item) choose(state.suggestions[Number(item.dataset.qcMoment)]);

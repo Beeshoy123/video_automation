@@ -17,6 +17,18 @@
 .qc-item { display: flex; justify-content: space-between; gap: 8px; align-items: center; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--surface-1); color: var(--text-2); border-radius: var(--radius-sm); padding: 9px 10px; font: inherit; font-size: 12px; cursor: pointer; }
 .qc-item.active { border-color: var(--green); background: var(--green-soft); color: var(--text); }
 .qc-item small { color: var(--muted); font-family: var(--font-mono); }
+.qc-suggestion { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; align-items: center; }
+.qc-item.qc-suggestion { display: grid; }
+.qc-suggestion img { display: block; width: 96px; height: 54px; object-fit: cover; border-radius: var(--radius-sm); background: #000; }
+.qc-suggestion-placeholder { display: block; width: 96px; height: 54px; border-radius: var(--radius-sm); background: var(--surface-inset); }
+.qc-suggestion-copy { display: grid; gap: 4px; min-width: 0; }
+.qc-suggestion-copy small { line-height: 1.35; }
+.qc-score-coordinates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.qc-score-coordinates button { grid-column: 1 / -1; }
+#qc-score-mode[aria-pressed="true"] { border-color: var(--green); color: var(--green); }
+#qc-canvas.score-box-selecting { cursor: crosshair; }
+#qc-canvas.score-box-selecting { touch-action: none; }
+#qc-canvas:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
 
 .qc-stage { position: relative; width: 100%; max-width: 300px; margin: 0 auto; aspect-ratio: 9 / 16; background: #000; border-radius: 16px; overflow: hidden; border: 1px solid var(--line-strong); }
 .qc-stage canvas { display: block; width: 100%; height: 100%; }

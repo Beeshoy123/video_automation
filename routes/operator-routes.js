@@ -73,15 +73,26 @@ function registerOperatorRoutes(context) {
     }
   });
 
-  app.put('/api/campaigns/:campaignId/source-assets', protect, express.raw({ type: ['video/*', 'application/octet-stream'], limit: '2gb' }), async (req, res) => {
+  app.put('/api/campaigns/:campaignId/source-assets', protect, async (req, res) => {
     try {
       const asset = await campaignIntake.ingest(req.params.campaignId, {
-        buffer: req.body,
+        stream: req,
         filename: req.get('x-file-name'),
         sourceFolder: req.get('x-source-folder'),
-        contentType: req.get('content-type')
+        contentType: req.get('content-type'),
+        rightsConfirmed: req.get('x-rights-confirmed') === 'true'
       });
       return res.status(201).json({ success: true, asset });
+    } catch (error) {
+      req.resume();
+      return res.status(error.status || 500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.put('/api/campaigns/:campaignId/source-assets/:assetId/rights', protect, async (req, res) => {
+    try {
+      const asset = await campaignIntake.confirmAssetRights(req.params.campaignId, req.params.assetId, req.body?.confirmed === true);
+      return res.json({ success: true, asset });
     } catch (error) {
       return res.status(error.status || 500).json({ success: false, error: error.message });
     }
