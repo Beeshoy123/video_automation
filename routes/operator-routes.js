@@ -100,7 +100,7 @@ function registerOperatorRoutes(context) {
 
   app.post('/api/campaigns/:campaignId/source-assets/:assetId/analyze', protect, async (req, res) => {
     try {
-      const result = await campaignIntake.analyze(req.params.campaignId, req.params.assetId);
+      const result = await campaignIntake.analyze(req.params.campaignId, req.params.assetId, req.body || {});
       return res.json({ success: true, result });
     } catch (error) {
       return res.status(error.status || 500).json({ success: false, error: error.message });

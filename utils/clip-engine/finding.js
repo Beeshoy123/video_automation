@@ -26,7 +26,7 @@ function findLoudMoments(levels, duration, clipSeconds = 30, maxClips = 5) {
       }
     }
     const peakTime = peakIndex * BIN_SECONDS;
-    const start = Math.min(Math.max(0, peakTime - 10), Math.max(0, duration - length));
+    const start = Math.min(Math.max(0, peakTime - 17), Math.max(0, duration - length));
     candidates.push({ start, peakTime, score: ((sums[index + size] - sums[index]) / size) * 0.65 + peak * 0.35 });
   }
   candidates.sort((a, b) => b.score - a.score || a.start - b.start);
@@ -40,7 +40,7 @@ function findLoudMoments(levels, duration, clipSeconds = 30, maxClips = 5) {
   return chosen.filter(window => window.score >= top * 0.1).map(window => ({
     start: Number(window.start.toFixed(2)),
     duration: Number(length.toFixed(2)),
-    reason: `Loudness peak near ${window.peakTime.toFixed(1)}s; includes about 10 seconds of lead-in.`,
+    reason: `Loudness peak near ${window.peakTime.toFixed(1)}s; includes about 17 seconds of lead-in.`,
     score: Math.round((window.score / top) * 100),
     loudness: Math.round((window.score / top) * 100)
   }));

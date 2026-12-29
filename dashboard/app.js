@@ -2334,11 +2334,11 @@ $('#campaign-asset-list')?.addEventListener('click', async event => {
   try {
     const response = await api(`/api/campaigns/${encodeURIComponent(activeCampaign().id)}/source-assets/${encodeURIComponent(button.dataset.analyzeCampaignAsset)}/analyze`, {
       method: 'POST',
-      body: JSON.stringify({})
+      body: JSON.stringify({ mode: 'loudness' })
     });
     const result = response.result;
-    showToast('Camera-cut analysis completed.');
-    const proposals = result.result?.proposals || [];
+    showToast('Loudness analysis completed.');
+    const proposals = result.proposals || [];
     const proposalText = proposals.map(proposal => `${proposal.startSeconds}s · ${proposal.duration}s · ${proposal.rationale}`).join('\n') || 'No eligible 10–30 second windows found.';
     showToast(proposalText, proposals.length ? 'success' : 'error');
     if (proposals.length) {

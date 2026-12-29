@@ -22,20 +22,17 @@ function assertValidWindows(proposals, duration) {
   });
 }
 
-test('highlight suggestions cover a long video, not only its last 30 seconds', () => {
-  const cuts = Array.from({ length: 89 }, (_, index) => (index + 1) * 40);
-  const proposals = service.buildProposals(3600, cuts, null);
-  assert.equal(proposals.length, 20);
-  assert.equal(proposals[0].startSeconds, 40);
-  assert.ok(proposals.at(-1).startSeconds > 3000);
-  assert.ok(proposals.every(proposal => proposal.signals.sceneChange));
-  assertValidWindows(proposals, 3600);
-});
-
-test('highlight suggestions handle short videos and cuts near the end', () => {
-  assert.deepEqual(service.buildProposals(8, [], null), []);
-  assert.equal(service.buildProposals(3600, [], null).length, 0);
-  assertValidWindows(service.buildProposals(95, [40, 80, 92, 94], null), 95);
+test('campaign proposals keep the API fields and enforce the 10–30 second limit', () => {
+  const proposals = service.buildProposals(60, [
+    { start: 5, duration: 25, reason: 'Score change near 22s.', score: 90 },
+    { start: 30, duration: 30, reason: 'Score change near 52s.', score: 75 },
+    { start: 50, duration: 20, reason: 'Outside video.', score: 20 },
+    { start: 0, duration: 9, reason: 'Too short.', score: 10 }
+  ], 'scoreboard');
+  assert.deepEqual(proposals.map(proposal => proposal.startSeconds), [5, 30]);
+  assert.ok(proposals.every(proposal => proposal.signals.scoreChange));
+  assert.ok(proposals.every(proposal => proposal.eligible));
+  assertValidWindows(proposals, 60);
 });
 
 test('campaign renderer shares clip layouts, places captions below the logo, and prints no default phrase', () => {
@@ -79,28 +76,101 @@ test('campaign provider uses the shared FFmpeg helpers and propagates command fa
   await assert.rejects(failing.detectSceneChanges('source.mp4'), /FFmpeg unavailable/);
 });
 
-test('campaign analysis uses camera cuts only and never uses loudness to propose moments', async t => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'campaign-cuts-'));
+function scoreFrame(value) {
+  const frame = Buffer.alloc(96 * 48, 20);
+  const digits = value === 1
+    ? ['11111', '10001', '10001', '10001', '11111']
+    : ['11110', '10001', '11110', '10001', '11110'];
+  digits.forEach((row, y) => [...row].forEach((pixel, x) => {
+    if (pixel === '1') {
+      for (let dy = 0; dy < 6; dy += 1) {
+        for (let dx = 0; dx < 6; dx += 1) frame[(8 + y * 6 + dy) * 96 + 8 + x * 6 + dx] = 220;
+      }
+    }
+  }));
+  return frame;
+}
+
+test('campaign loudness analysis uses the shared finder and 17-second lead-in', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'campaign-loudness-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
-  let audioAnalysisCalled = false;
+  const samplesPerBin = 4000;
+  const pcm = Buffer.alloc(120 * samplesPerBin * 2);
+  for (let bin = 0; bin < 120; bin += 1) {
+    const sample = bin >= 80 && bin < 100 ? 20000 : 1000;
+    for (let index = 0; index < samplesPerBin; index += 1) {
+      pcm.writeInt16LE(sample, (bin * samplesPerBin + index) * 2);
+    }
+  }
   const local = new CampaignIntakeService(root, {
     mediaProvider: {
       probe: async () => ({ duration: 60, audio: true, video: true, width: 1280, height: 720 }),
-      detectSceneChanges: async () => [15, 45],
-      detectAudioPeak: async () => { audioAnalysisCalled = true; return { high: true }; }
+      run: async (_args, options) => {
+        options.onData(pcm.subarray(0, 7));
+        options.onData(pcm.subarray(7));
+        return { stdout: '', stderr: '' };
+      }
     }
   });
-  const campaign = await local.createCampaign({ name: 'Cuts only' });
-  const asset = await local.ingest('cuts-only', {
+  const campaign = await local.createCampaign({ name: 'Loudness test' });
+  const asset = await local.ingest('loudness-test', {
     filename: 'source.mp4',
     sourceFolder: campaign.approvedFolder,
     buffer: Buffer.from('video bytes'),
     rightsConfirmed: true
   });
-  const analysis = await local.analyze('cuts-only', asset.id);
-  assert.deepEqual(analysis.proposals.map(proposal => proposal.startSeconds), [15, 45]);
-  assert.ok(analysis.proposals.every(proposal => proposal.reason.startsWith('Camera cut')));
-  assert.equal(audioAnalysisCalled, false);
+  const analysis = await local.analyze('loudness-test', asset.id, { mode: 'loudness' });
+  assert.equal(analysis.mode, 'loudness');
+  assert.equal(analysis.proposals.length, 1);
+  assert.equal(analysis.proposals[0].startSeconds, 23);
+  assert.equal(analysis.proposals[0].duration, 30);
+  assert.equal(analysis.proposals[0].signals.loudness, true);
+  assert.match(analysis.proposals[0].reason, /17 seconds of lead-in/);
+  assertValidWindows(analysis.proposals, 60);
+});
+
+test('campaign score-change analysis validates the box and uses stable shared detections', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'campaign-scoreboard-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const frames = [];
+  for (let time = 0; time <= 2; time += 0.5) frames.push(scoreFrame(1));
+  for (let time = 2.5; time < 10; time += 0.5) frames.push(scoreFrame(1));
+  for (let time = 10; time <= 12; time += 0.5) frames.push(scoreFrame(2));
+  let streamed = false;
+  const local = new CampaignIntakeService(root, {
+    mediaProvider: {
+      probe: async () => ({ duration: 60, audio: false, video: true, width: 1280, height: 720 }),
+      run: async (_args, options) => {
+        streamed = true;
+        options.onData(Buffer.concat(frames));
+        return { stdout: '', stderr: '' };
+      }
+    }
+  });
+  const campaign = await local.createCampaign({ name: 'Scoreboard test' });
+  const asset = await local.ingest('scoreboard-test', {
+    filename: 'source.mp4',
+    sourceFolder: campaign.approvedFolder,
+    buffer: Buffer.from('video bytes'),
+    rightsConfirmed: true
+  });
+  await assert.rejects(
+    local.analyze('scoreboard-test', asset.id, { mode: 'scoreboard' }),
+    error => error.status === 400 && /score box/.test(error.message)
+  );
+  assert.equal(streamed, false);
+
+  const analysis = await local.analyze('scoreboard-test', asset.id, {
+    mode: 'scoreboard',
+    scoreBox: { x: 0.1, y: 0.1, width: 0.4, height: 0.3 }
+  });
+  assert.equal(analysis.mode, 'scoreboard');
+  assert.equal(analysis.proposals.length, 1);
+  assert.equal(analysis.proposals[0].startSeconds, 0);
+  assert.equal(analysis.proposals[0].duration, 25);
+  assert.equal(analysis.proposals[0].signals.scoreChange, true);
+  assert.match(analysis.proposals[0].reason, /Score change near 10.0s/);
+  assertValidWindows(analysis.proposals, 60);
 });
 
 test('campaign renders through the shared engine and keeps post captions separate from video subtitles', async t => {

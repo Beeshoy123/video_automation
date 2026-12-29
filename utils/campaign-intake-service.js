@@ -6,7 +6,7 @@ const fs = fsSync.promises;
 const { Transform, Readable } = require('stream');
 const { pipeline } = require('stream/promises');
 const { LocalFfmpegCampaignProvider } = require('./campaign-media-provider');
-const { finding, rendering, framing } = require('./clip-engine');
+const { finding, scoreboardFinding, rendering, framing } = require('./clip-engine');
 
 // Saved paths always use "/" so a config written on Windows also works elsewhere.
 const toPosix = value => String(value || '').replaceAll('\\', '/');
@@ -189,7 +189,7 @@ class CampaignIntakeService {
     return updated;
   }
 
-  async analyze(campaignId, assetId) {
+  async analyze(campaignId, assetId, options = {}) {
     const intake = await this.listAssets(campaignId);
     const asset = intake.assets.find(item => item.id === assetId);
     if (!asset) {
@@ -199,10 +199,59 @@ class CampaignIntakeService {
     }
     const filePath = this.resolveAssetPath(asset);
     const metadata = await this.mediaProvider.probe(filePath);
-    const sceneChanges = await this.mediaProvider.detectSceneChanges(filePath);
     const duration = Number(metadata.duration || 0);
-    const proposals = this.buildProposals(duration, sceneChanges);
-    const result = { assetId, duration, audio: metadata.audio, sceneChanges, proposals, analyzedAt: new Date().toISOString() };
+    const mode = options.mode || 'loudness';
+    if (!['loudness', 'scoreboard'].includes(mode)) {
+      throw Object.assign(new Error('Choose loudness or score-change analysis.'), { status: 400 });
+    }
+
+    const requestedLength = Number(options.clipSeconds);
+    const clipSeconds = Number.isFinite(requestedLength) && requestedLength !== 0
+      ? Math.min(30, Math.max(10, requestedLength))
+      : 30;
+    const requestedLimit = Number(options.maxClips);
+    const maxClips = Number.isInteger(requestedLimit) && requestedLimit > 0
+      ? Math.min(10, requestedLimit)
+      : 5;
+    let moments = [];
+
+    if (duration >= 10) {
+      if (typeof this.mediaProvider.run !== 'function') {
+        throw new Error('Campaign media provider must support streamed moment analysis.');
+      }
+      const run = this.mediaProvider.run.bind(this.mediaProvider);
+      if (mode === 'loudness') {
+        if (!metadata.audio) {
+          throw Object.assign(new Error('This video has no audio track for loudness analysis.'), { status: 400 });
+        }
+        const levels = await finding.audioLevels(filePath, run);
+        moments = finding.findLoudMoments(levels, duration, clipSeconds, maxClips);
+      } else {
+        if (!metadata.video) {
+          throw Object.assign(new Error('This source does not contain video for score-change analysis.'), { status: 400 });
+        }
+        moments = await scoreboardFinding.findScoreMoments({
+          filePath,
+          box: options.scoreBox || options.box,
+          width: metadata.width,
+          height: metadata.height,
+          duration,
+          run,
+          maxClips
+        });
+      }
+    }
+
+    const proposals = this.buildProposals(duration, moments, mode, maxClips);
+    const result = {
+      assetId,
+      duration,
+      audio: metadata.audio,
+      sceneChanges: [],
+      mode,
+      proposals,
+      analyzedAt: new Date().toISOString()
+    };
     await fs.writeFile(this.analysisPath(campaignId, assetId), JSON.stringify(result, null, 2));
     return result;
   }
@@ -534,16 +583,24 @@ class CampaignIntakeService {
     try { await fs.access(filePath); return true; } catch (_error) { return false; }
   }
 
-  // Keep the campaign API's original proposal fields while using the shared finder.
-  buildProposals(duration, sceneChanges, _audioPeak, limit = 20) {
-    return finding.findCameraCutMoments(duration, sceneChanges, limit).map((moment, index) => ({
-      id: `highlight_${index + 1}`,
-      ...moment,
-      startSeconds: moment.start,
-      signals: { sceneChange: true },
-      rationale: moment.reason,
-      eligible: true
-    }));
+  buildProposals(duration, moments, mode = 'loudness', limit = 20) {
+    const signal = mode === 'scoreboard' ? 'scoreChange' : 'loudness';
+    return moments
+      .filter(moment => Number.isFinite(moment.start)
+        && Number.isFinite(moment.duration)
+        && moment.start >= 0
+        && moment.duration >= 10
+        && moment.duration <= 30
+        && moment.start + moment.duration <= duration + 0.001)
+      .slice(0, limit)
+      .map((moment, index) => ({
+        id: `highlight_${index + 1}`,
+        ...moment,
+        startSeconds: moment.start,
+        signals: { [signal]: true },
+        rationale: moment.reason,
+        eligible: true
+      }));
   }
 
   analysisPath(campaignId, assetId) {
