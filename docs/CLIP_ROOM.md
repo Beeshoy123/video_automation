@@ -70,6 +70,12 @@ Moments are suggested by loudness, replayed YouTube heatmaps, stable score chang
 4. **Choose a highlight.** The app finds camera-cut moments. Campaign clips are 10–30 seconds long.
 5. **Review and export.** The compliance report must pass before the three-platform export package is available.
 
+### Campaign posting checklist and tracker
+
+In **Campaign** mode, add a tracker entry for each clip before posting. Check that it uses campaign-approved footage and that `#ad` appears in both the video banner and the post caption. After posting, save the post link, minutes spent, views and approval state. Click **Posted now — start timer** to start its 30-minute submission countdown; the timer cannot be restarted for that clip.
+
+Rate, fee and minimum pay are editable per campaign. Defaults are $1 per 1,000 views, a 10% fee and a $3 minimum. Estimated pay is zero until the view-based amount reaches the minimum; otherwise the fee is deducted. Tracker data is stored locally in `data/campaigns/<campaign-id>/clip-tracker.json`.
+
 Campaign source videos, logos, rights confirmations, and export files stay in the local `data/` folder. Do not share or publish an export until you have reviewed its caption, rights, and compliance details.
 
 ## Where the code is

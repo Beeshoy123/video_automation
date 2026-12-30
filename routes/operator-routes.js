@@ -11,6 +11,7 @@ function registerOperatorRoutes(context) {
     app,
     db,
     campaignIntake,
+    campaignTracker,
     agents,
     activeJobs,
     campaignJobs,
@@ -45,6 +46,11 @@ function registerOperatorRoutes(context) {
 
   // ===== ROOM 2 · CLIP TO SHORTS · campaign clips =====
   // Engines: FFmpeg & Cut, Storage & Gate
+  const requireCampaign = async campaignId => {
+    const config = await campaignIntake.readConfig();
+    return campaignIntake.requireCampaign(campaignId, config);
+  };
+
   app.get('/api/campaigns', async (_req, res) => {
     try { return res.json(await campaignIntake.listCampaigns()); } catch (error) { return res.status(500).json({ error: error.message }); }
   });
@@ -55,6 +61,41 @@ function registerOperatorRoutes(context) {
 
   app.put('/api/campaigns/active', protect, async (req, res) => {
     try { return res.json({ success: true, campaign: await campaignIntake.setActiveCampaign(req.body?.campaignId) }); } catch (error) { return res.status(error.status || 500).json({ success: false, error: error.message }); }
+  });
+
+  app.get('/api/campaigns/:campaignId/tracker', protect, async (req, res) => {
+    try {
+      await requireCampaign(req.params.campaignId);
+      return res.json({ success: true, tracker: await campaignTracker.get(req.params.campaignId) });
+    } catch (error) { return res.status(error.status || 500).json({ success: false, error: error.message }); }
+  });
+
+  app.put('/api/campaigns/:campaignId/tracker/settings', protect, async (req, res) => {
+    try {
+      await requireCampaign(req.params.campaignId);
+      return res.json({ success: true, tracker: await campaignTracker.updateSettings(req.params.campaignId, req.body || {}) });
+    } catch (error) { return res.status(error.status || 500).json({ success: false, error: error.message }); }
+  });
+
+  app.post('/api/campaigns/:campaignId/tracker/clips', protect, async (req, res) => {
+    try {
+      await requireCampaign(req.params.campaignId);
+      return res.status(201).json({ success: true, tracker: await campaignTracker.createClip(req.params.campaignId, req.body || {}) });
+    } catch (error) { return res.status(error.status || 500).json({ success: false, error: error.message }); }
+  });
+
+  app.put('/api/campaigns/:campaignId/tracker/clips/:clipId', protect, async (req, res) => {
+    try {
+      await requireCampaign(req.params.campaignId);
+      return res.json({ success: true, tracker: await campaignTracker.updateClip(req.params.campaignId, req.params.clipId, req.body || {}) });
+    } catch (error) { return res.status(error.status || 500).json({ success: false, error: error.message }); }
+  });
+
+  app.post('/api/campaigns/:campaignId/tracker/clips/:clipId/post', protect, async (req, res) => {
+    try {
+      await requireCampaign(req.params.campaignId);
+      return res.json({ success: true, tracker: await campaignTracker.markPosted(req.params.campaignId, req.params.clipId) });
+    } catch (error) { return res.status(error.status || 500).json({ success: false, error: error.message }); }
   });
 
   app.post('/api/campaigns/:campaignId/caption', protect, async (req, res) => {

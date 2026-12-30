@@ -30,6 +30,7 @@ const { validateGenerateRequestBody, validateChannelStrategy } = require('./util
 const { SceneRepairService } = require('./utils/scene-repair-service');
 const { ShortsRepurposingService } = require('./utils/shorts-repurposing-service');
 const { CampaignIntakeService } = require('./utils/campaign-intake-service');
+const { CampaignTrackerService } = require('./utils/campaign-tracker-service');
 const { TaskManager } = require('./utils/task-manager');
 const { VoiceProviderRegistry } = require('./utils/voice-providers');
 const { migrateConfig, buildConfig } = require('./utils/config-schema');
@@ -67,6 +68,7 @@ class YouTubeAutomationAgent {
     this.scenes = null;
     this.shorts = null;
     this.campaignIntake = new CampaignIntakeService(__dirname);
+    this.campaignTracker = new CampaignTrackerService(__dirname);
     this.setupRequired = false;
   }
 
@@ -476,6 +478,7 @@ class YouTubeAutomationAgent {
       app: this.app,
       db: this.db,
       campaignIntake: this.campaignIntake,
+      campaignTracker: this.campaignTracker,
       agents: this.agents,
       activeJobs: this.activeJobs,
       campaignJobs: this.campaignJobs,
