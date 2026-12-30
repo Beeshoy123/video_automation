@@ -26,7 +26,7 @@ The full rules and files show only after you join. Look for an audience-country 
 2. Check that Whop can pay out to your country.
 3. Connect TikTok and Instagram. Instagram must be a Business account.
 4. Join the campaign and read the brief twice.
-5. Clip in the Clip Room, **My channel** mode. Use 30-second clips or longer (see the bug below).
+5. Clip in the Clip Room, **My channel** mode.
 6. Put `#ad` in the top banner and at the top of the post caption.
 7. Post, then submit the link **within 30 minutes**.
 8. Wait for approval. Earnings run in rounds of 7 days plus a 3-day hold.
@@ -49,24 +49,12 @@ Example only: 10 clips x 5,000 views x $1.00 / 1,000 = $50, or $45 after the fee
 | 2 | Edit those caption lines | Clips Kitty, SupoClip | Try their tools first |
 | 3 | Arabic word highlight | SupoClip (likely) | Later |
 | 4 | Pick moments from what is said | Clips Kitty, SupoClip | Try their tools first |
-| 5 | Fix the 17-second lead-in bug | Ours | To fix |
+| 5 | Fix the 17-second lead-in bug | Ours | Done |
 | 6 | `#ad` on screen | Ours (top banner) | Works today |
 | 7 | Campaign checklist | Ours and Clips Kitty, partly | Later |
 | 8 | 30-minute timer, views, money | Clips Kitty tracks submissions | Later |
 | 9 | YouTube "most replayed" moments | youtube-heatmap-clipper | Done |
 | 10 | Auto-crop that follows the speaker | Clips Kitty, SupoClip | Try their tools first |
-
-### The bug (idea 5)
-
-Moment finding starts every clip 17 seconds before the loudest point. A 15-second clip ends before that point.
-
-```
-Video time   83s           98s  100s
-15s clip     [=============]     loud  (missed)
-30s clip     [==================loud====]
-```
-
-Code: `utils/clip-engine/finding.js`, `findLoudMoments`. Two tests check the "17 seconds" wording.
 
 ## Other repos compared
 
