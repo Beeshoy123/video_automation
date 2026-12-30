@@ -245,7 +245,9 @@
       if (request !== state.analysis) return;
       state.suggestions = result.suggestions;
       if (Array.isArray(result.waveform)) state.waveform = result.waveform;
-      q('#qc-analysis-note').textContent = result.note || (result.method === 'scenes' ? 'Suggestions use this video’s saved scene timings.' : '');
+      q('#qc-analysis-note').textContent = result.note || (result.method === 'scenes'
+        ? 'Suggestions use this video’s saved scene timings.'
+        : result.method === 'replayed' ? "Using YouTube's most replayed parts." : '');
       if (result.note) showToast(result.note, 'error');
       renderSuggestions();
       if (result.suggestions.length && !keepSelection) choose(result.suggestions[0]);

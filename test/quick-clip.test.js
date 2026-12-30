@@ -13,6 +13,7 @@ const geometry = require('../dashboard/clip-geometry');
 const { registerClipRoutes } = require('../routes/clip-routes');
 const { findStableChanges, scoreChangeSuggestions, findScoreMoments, validateBox } = require('../utils/clip-engine/scoreboard-finding');
 const { findSceneMoments } = require('../utils/clip-engine/scene-finding');
+const { findReplayedMoments } = require('../utils/clip-engine/finding');
 
 const ffmpeg = fs.existsSync(getFFmpegPath()) ? getFFmpegPath() : 'ffmpeg';
 
@@ -36,6 +37,50 @@ test('loud moments do not overlap and skip silence', () => {
   assert.equal(windows[0].reason.includes('17 seconds of lead-in'), true);
   assert.equal(typeof windows[0].score, 'number');
   assert.deepEqual(suggestWindows(Array(150).fill(0), 75, 10, 5), []);
+});
+
+test('replayed moments choose high-value non-overlapping clips after the first 10 seconds', () => {
+  const heatmap = [
+    { start_time: 0, end_time: 20, value: 1 },
+    { start_time: 20, end_time: 35, value: 0.2 },
+    { start_time: 35, end_time: 55, value: 0.9 },
+    { start_time: 55, end_time: 75, value: 0.1 },
+    { start_time: 75, end_time: 95, value: 0.8 }
+  ];
+  const windows = findReplayedMoments(heatmap, 100, 15, 5);
+  assert.deepEqual(windows.map(window => window.start), [35, 75, 10, 55]);
+  assert.ok(windows.every(window => window.start >= 10 && window.duration === 15));
+  assert.ok(windows.every(window => typeof window.score === 'number' && typeof window.loudness === 'number'));
+  assert.deepEqual(findReplayedMoments([], 100, 15), []);
+});
+
+test('Quick Clip chooses saved scenes before replayed moments and replayed moments before loudness', async () => {
+  const quickClips = new QuickClipService(os.tmpdir());
+  const source = {
+    id: 'src_00000000000000000000000000000000',
+    file: 'source.mp4',
+    duration: 100,
+    hasAudio: true,
+    heatmap: [{ start_time: 45, end_time: 60, value: 0.9 }]
+  };
+  quickClips.getSource = async () => source;
+  quickClips.findSceneSuggestions = async () => null;
+  quickClips.audioLevels = async () => {
+    const levels = Array(200).fill(0.001);
+    levels[100] = 0.8;
+    return levels;
+  };
+  quickClips.addThumbnails = async (_source, suggestions) => suggestions;
+
+  const replayed = await quickClips.analyze(source.id, { clipSeconds: 15 });
+  assert.equal(replayed.method, 'replayed');
+  assert.equal(replayed.note, null);
+  assert.match(replayed.suggestions[0].reason, /YouTube replay peak/);
+
+  quickClips.findSceneSuggestions = async () => [{ start: 5, duration: 15, reason: 'Saved scene', score: 100 }];
+  const scenes = await quickClips.analyze(source.id, { clipSeconds: 15 });
+  assert.equal(scenes.method, 'scenes');
+  assert.equal(scenes.suggestions[0].reason, 'Saved scene');
 });
 
 function scoreFrame(value) {
@@ -175,6 +220,7 @@ test('upload, find a moment and render a vertical MP4 through the API', { timeou
   assert.ok(analysis.data.suggestions.length >= 1);
   assert.match(analysis.data.suggestions[0].thumbnail, /^data:image\/jpeg;base64,/);
   assert.equal(analysis.data.suggestions[0].duration, 5);
+  assert.equal(analysis.data.method, 'loudness');
   assert.equal((await call(`/sources/${source.id}/render`, 'POST', { start: 5, duration: 20 })).status, 400);
   assert.equal((await call('/sources/..%2F..%2Fetc/analyze', 'POST', {})).status, 404);
 

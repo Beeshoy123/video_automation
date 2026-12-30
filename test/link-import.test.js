@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { youtubeUrl, downloadArgs, friendlyError } = require('../utils/link-import');
+const { youtubeUrl, downloadArgs, parseHeatmap, friendlyError } = require('../utils/link-import');
 const { QuickClipService } = require('../utils/quick-clip-service');
 const { getFFmpegPath } = require('../utils/ffmpeg');
 
@@ -30,6 +30,15 @@ test('the link is passed after the end of options', () => {
   const args = downloadArgs(canonical, 'folder', { maxBytes: 100 });
   assert.deepEqual(args.slice(-2), ['--', canonical]);
   assert.ok(args.includes('--no-playlist'));
+  assert.ok(args.includes('before_dl:HEATMAP:%(heatmap)j'));
+});
+
+test('YouTube heatmaps must contain valid time ranges and values', () => {
+  const heatmap = [{ start_time: 12, end_time: 14, value: 0.8 }];
+  assert.deepEqual(parseHeatmap(JSON.stringify(heatmap)), heatmap);
+  assert.equal(parseHeatmap('NA'), null);
+  assert.equal(parseHeatmap('[]'), null);
+  assert.equal(parseHeatmap('[{"start_time":12,"end_time":12,"value":0.8}]'), null);
 });
 
 test('only real sign-in problems ask for a sign-in', () => {
@@ -59,14 +68,22 @@ test('a downloaded video is listed like an upload, and a failure leaves nothing 
   const sample = path.join(dir, 'sample.mp4');
   execFileSync(ffmpeg, ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=320x180:rate=15:duration=6', '-pix_fmt', 'yuv420p', sample]);
 
-  const good = new QuickClipService(dir, { downloader: fakeDownloader(dir, `console.log('TITLE:My video'); console.log('PCT:  55.0%'); console.log('PCT:  20.0%');
+  const good = new QuickClipService(dir, { downloader: fakeDownloader(dir, `console.log('TITLE:My video'); console.log('HEATMAP:[{"start_time":12,"end_time":14,"value":0.8}]'); console.log('PCT:  55.0%'); console.log('PCT:  20.0%');
 fs.copyFileSync(${JSON.stringify(sample)}, out);`) });
   const seen = [];
   const source = await good.importLink(canonical, { onProgress: value => seen.push(value) });
   assert.equal(source.name, 'My video');
   assert.equal(source.width, 320);
+  assert.deepEqual(source.heatmap, [{ start_time: 12, end_time: 14, value: 0.8 }]);
+  assert.deepEqual((await good.getSource(source.id)).heatmap, source.heatmap);
   assert.deepEqual(seen, [55, 55]);
   assert.equal((await good.listSources()).length, 1);
+
+  const missingHeatmap = new QuickClipService(dir, { downloader: fakeDownloader(dir, `console.log('HEATMAP:NA');
+fs.copyFileSync(${JSON.stringify(sample)}, out);`) });
+  const withoutHeatmap = await missingHeatmap.importLink(canonical);
+  assert.equal(withoutHeatmap.heatmap, undefined);
+  assert.equal((await missingHeatmap.getSource(withoutHeatmap.id)).heatmap, undefined);
 
   const bad = new QuickClipService(dir, { downloader: fakeDownloader(dir, "console.error('ERROR: [youtube] x: Private video'); process.exit(1);") });
   await assert.rejects(bad.importLink(canonical), /sign-in/);
@@ -74,5 +91,5 @@ fs.copyFileSync(${JSON.stringify(sample)}, out);`) });
   await assert.rejects(empty.importLink(canonical), /Nothing was downloaded/);
   const missing = new QuickClipService(dir, { downloader: [path.join(dir, 'no-such-program')] });
   await assert.rejects(missing.importLink(canonical), /not installed/);
-  assert.equal(fs.readdirSync(path.join(dir, 'data', 'clips')).length, 1);
+  assert.equal(fs.readdirSync(path.join(dir, 'data', 'clips')).length, 2);
 });

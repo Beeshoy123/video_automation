@@ -53,7 +53,7 @@ Example only: 10 clips x 5,000 views x $1.00 / 1,000 = $50, or $45 after the fee
 | 6 | `#ad` on screen | Ours (top banner) | Works today |
 | 7 | Campaign checklist | Ours and Clips Kitty, partly | Later |
 | 8 | 30-minute timer, views, money | Clips Kitty tracks submissions | Later |
-| 9 | YouTube "most replayed" moments | youtube-heatmap-clipper | Worth adding |
+| 9 | YouTube "most replayed" moments | youtube-heatmap-clipper | Done |
 | 10 | Auto-crop that follows the speaker | Clips Kitty, SupoClip | Try their tools first |
 
 ### The bug (idea 5)
