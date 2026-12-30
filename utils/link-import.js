@@ -34,6 +34,7 @@ function downloadArgs(url, folder, { maxBytes, ffmpegPath } = {}) {
     '--js-runtimes', `node:${process.execPath}`,
     '-f', 'bv*+ba/b', '-S', 'res:1080,vcodec:h264,acodec:m4a', '--merge-output-format', 'mp4',
     '--no-simulate', '--print', 'before_dl:TITLE:%(title)s',
+    '--print', 'before_dl:HEATMAP:%(heatmap)j',
     '--progress', '--newline', '--progress-template', 'download:PCT:%(progress._percent_str)s',
     '-o', path.join(folder, 'source.%(ext)s')
   ];
@@ -41,6 +42,20 @@ function downloadArgs(url, folder, { maxBytes, ffmpegPath } = {}) {
   if (ffmpegPath && path.isAbsolute(ffmpegPath)) args.push('--ffmpeg-location', ffmpegPath);
   args.push('--', url);
   return args;
+}
+
+function parseHeatmap(value) {
+  try {
+    const heatmap = JSON.parse(value);
+    if (!Array.isArray(heatmap) || !heatmap.length || !heatmap.every(item =>
+      item && Number.isFinite(item.start_time) && item.start_time >= 0 &&
+      Number.isFinite(item.end_time) && item.end_time > item.start_time &&
+      Number.isFinite(item.value) && item.value >= 0
+    )) return null;
+    return heatmap.map(({ start_time, end_time, value: score }) => ({ start_time, end_time, value: score }));
+  } catch (_error) {
+    return null;
+  }
 }
 
 function friendlyError(errors) {
@@ -59,24 +74,27 @@ function download(url, folder, { command, onProgress, timeoutMs = TIMEOUT_MS, ..
       env: { ...process.env, PYTHONIOENCODING: 'utf-8' } // keeps non-English titles readable on Windows
     });
     let title = '';
+    let heatmap = null;
     let errors = '';
     let pending = '';
     let best = 0;
     let timedOut = false;
+    const handleLine = line => {
+      if (line.startsWith('TITLE:')) title = line.slice(6).trim();
+      if (line.startsWith('HEATMAP:')) heatmap = parseHeatmap(line.slice(8).trim());
+      const percent = /^PCT:\s*([\d.]+)%/.exec(line);
+      // Picture and sound download one after the other, so never let the bar go backwards.
+      if (percent) {
+        best = Math.max(best, Math.min(99, Math.round(Number(percent[1]))));
+        onProgress?.(best);
+      }
+    };
     const timer = setTimeout(() => { timedOut = true; child.kill(); }, timeoutMs);
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', chunk => {
       const lines = (pending + chunk).split(/\r?\n/);
       pending = lines.pop();
-      for (const line of lines) {
-        if (line.startsWith('TITLE:')) title = line.slice(6).trim();
-        const percent = /^PCT:\s*([\d.]+)%/.exec(line);
-        // Picture and sound download one after the other, so never let the bar go backwards.
-        if (percent) {
-          best = Math.max(best, Math.min(99, Math.round(Number(percent[1]))));
-          onProgress?.(best);
-        }
-      }
+      for (const line of lines) handleLine(line);
     });
     child.stderr.on('data', chunk => { errors = (errors + chunk).slice(-4000); });
     child.on('error', error => {
@@ -85,11 +103,12 @@ function download(url, folder, { command, onProgress, timeoutMs = TIMEOUT_MS, ..
     });
     child.on('close', code => {
       clearTimeout(timer);
+      if (pending) handleLine(pending);
       if (timedOut) return reject(new Error('The download took too long and was stopped.'));
       if (code !== 0) return reject(new Error(friendlyError(errors)));
-      return resolve({ title });
+      return resolve({ title, heatmap });
     });
   });
 }
 
-module.exports = { youtubeUrl, downloadArgs, friendlyError, download };
+module.exports = { youtubeUrl, downloadArgs, parseHeatmap, friendlyError, download };

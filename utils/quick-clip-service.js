@@ -73,12 +73,12 @@ class QuickClipService {
     const url = linkImport.youtubeUrl(link);
     const { id, folder } = await this.newFolder();
     try {
-      const { title } = await linkImport.download(url, folder, { command: this.downloader, maxBytes: this.maxUploadBytes, ffmpegPath: this.ffmpegPath(), onProgress });
+      const { title, heatmap } = await linkImport.download(url, folder, { command: this.downloader, maxBytes: this.maxUploadBytes, ffmpegPath: this.ffmpegPath(), onProgress });
       const file = (await fs.promises.readdir(folder)).find(entry => EXTENSIONS.some(extension => entry === `source${extension}`));
       if (!file) throw invalid('Nothing was downloaded. Live streams and videos over the size limit are skipped.');
       const { size } = await fs.promises.stat(path.join(folder, file));
       if (size > this.maxUploadBytes) throw invalid('The video is larger than the upload limit (MAX_CLIP_UPLOAD_GB)', 413);
-      return await this.register(id, (title || 'YouTube video').slice(0, 180), file, size);
+      return await this.register(id, (title || 'YouTube video').slice(0, 180), file, size, heatmap);
     } catch (error) {
       await fs.promises.rm(folder, { recursive: true, force: true });
       throw error;
@@ -93,12 +93,13 @@ class QuickClipService {
   }
 
   // Shared by upload and link import: check the file is usable, then list it.
-  async register(id, name, file, sizeBytes) {
+  async register(id, name, file, sizeBytes, heatmap) {
     const folder = this.folder(id);
     const media = await this.probe(path.join(folder, file));
     if (!media.video) throw invalid('That file has no video picture');
     if (!(media.duration >= MIN_SECONDS)) throw invalid(`The video must be at least ${MIN_SECONDS} seconds long`);
     const source = { id, name, file, sizeBytes, duration: media.duration, width: media.width, height: media.height, hasAudio: media.audio, createdAt: new Date().toISOString() };
+    if (Array.isArray(heatmap)) source.heatmap = heatmap;
     await fs.promises.writeFile(path.join(folder, 'source.json'), JSON.stringify(source, null, 2));
     return source;
   }
@@ -157,24 +158,33 @@ class QuickClipService {
     const source = await this.getSource(sourceId);
     const limit = clamp(maxClips, 1, 10, 5);
     const sceneSuggestions = await this.findSceneSuggestions(source, limit);
-    const levels = source.hasAudio ? await this.audioLevels(path.join(this.folder(sourceId), source.file)) : [];
-    const audioSuggestions = source.hasAudio
+    const replayedSuggestions = sceneSuggestions
+      ? null
+      : finding.findReplayedMoments(source.heatmap, source.duration, clipSeconds, limit);
+    const hasReplayedSuggestions = Boolean(replayedSuggestions?.length);
+    const levels = source.hasAudio
+      ? await this.audioLevels(path.join(this.folder(sourceId), source.file))
+      : [];
+    const audioSuggestions = !sceneSuggestions && !hasReplayedSuggestions && source.hasAudio
       ? finding.findLoudMoments(levels, source.duration, clipSeconds, limit)
       : [];
+    const selectedSuggestions = sceneSuggestions || (hasReplayedSuggestions ? replayedSuggestions : audioSuggestions);
     const suggestions = await this.addThumbnails(
       source,
-      sceneSuggestions || audioSuggestions,
+      selectedSuggestions,
       sceneSuggestions ? null : path.join(this.folder(sourceId), source.file)
     );
     return {
       waveform: finding.downsample(levels),
       suggestions,
-      method: sceneSuggestions ? 'scenes' : 'loudness',
+      method: sceneSuggestions ? 'scenes' : hasReplayedSuggestions ? 'replayed' : 'loudness',
       note: sceneSuggestions
         ? 'Using the saved scene timings from this app-made video.'
-        : !source.hasAudio
-          ? 'This video has no sound, so pick the clip times yourself.'
-          : suggestions.length ? null : 'The sound is silent, so pick the clip times yourself.'
+        : hasReplayedSuggestions
+          ? null
+          : !source.hasAudio
+            ? 'This video has no sound, so pick the clip times yourself.'
+            : suggestions.length ? null : 'The sound is silent, so pick the clip times yourself.'
     };
   }
 

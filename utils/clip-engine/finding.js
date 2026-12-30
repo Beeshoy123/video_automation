@@ -49,6 +49,56 @@ function findLoudMoments(levels, duration, clipSeconds = 30, maxClips = 5) {
 
 const suggestWindows = findLoudMoments;
 
+function findReplayedMoments(heatmap, duration, clipSeconds = 30, maxClips = 5) {
+  const length = Math.min(duration, clamp(clipSeconds, MIN_SECONDS, MAX_SECONDS, 30));
+  const minStart = 10;
+  const maxStart = duration - length;
+  if (!(duration > minStart) || maxStart < minStart || !Array.isArray(heatmap)) return [];
+  const intervals = heatmap.filter(item =>
+    item && Number.isFinite(item.start_time) && item.start_time >= 0 &&
+    Number.isFinite(item.end_time) && item.end_time > item.start_time &&
+    Number.isFinite(item.value) && item.value > 0
+  );
+  if (!intervals.length) return [];
+  const starts = new Set([minStart, maxStart]);
+  const addStart = value => starts.add(Math.min(maxStart, Math.max(minStart, value)));
+  for (const item of intervals) {
+    addStart(item.start_time);
+    addStart(item.end_time);
+    addStart(item.start_time - length);
+    addStart(item.end_time - length);
+  }
+  const candidates = [...starts].map(start => {
+    let score = 0;
+    let peakValue = 0;
+    let peakTime = start;
+    for (const item of intervals) {
+      const overlap = Math.max(0, Math.min(start + length, item.end_time) - Math.max(start, item.start_time));
+      score += overlap * item.value;
+      if (overlap && item.value > peakValue) {
+        peakValue = item.value;
+        peakTime = Math.max(start, item.start_time) + overlap / 2;
+      }
+    }
+    return { start, score: score / length, peakTime };
+  }).filter(candidate => candidate.score > 0);
+  candidates.sort((a, b) => b.score - a.score || a.start - b.start);
+  const chosen = [];
+  for (const candidate of candidates) {
+    if (chosen.length >= maxClips) break;
+    if (chosen.some(other => Math.abs(other.start - candidate.start) < length - 0.001)) continue;
+    chosen.push(candidate);
+  }
+  const top = chosen.length ? chosen[0].score : 1;
+  return chosen.map(window => ({
+    start: Number(window.start.toFixed(2)),
+    duration: Number(length.toFixed(2)),
+    reason: `YouTube replay peak near ${window.peakTime.toFixed(1)}s.`,
+    score: Math.round((window.score / top) * 100),
+    loudness: Math.round((window.score / top) * 100)
+  }));
+}
+
 function findCameraCutMoments(duration, cameraCuts = [], limit = 20) {
   if (!(duration >= 10)) return [];
   const anchors = [...new Set(cameraCuts.map(Number))]
@@ -109,4 +159,4 @@ async function audioLevels(filePath, run) {
   return levels;
 }
 
-module.exports = { findLoudMoments, findCameraCutMoments, suggestWindows, downsample, audioLevels, MIN_SECONDS, MAX_SECONDS, BIN_SECONDS };
+module.exports = { findLoudMoments, findReplayedMoments, findCameraCutMoments, suggestWindows, downsample, audioLevels, MIN_SECONDS, MAX_SECONDS, BIN_SECONDS };
