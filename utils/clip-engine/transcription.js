@@ -24,16 +24,52 @@ function segmentTime(segment, edge) {
   return parseTimestamp(segment.timestamps?.[edge]);
 }
 
-function splitCaptionLines(text, start, end) {
-  const words = text.split(/\s+/).filter(Boolean);
+// Whisper.cpp lists tokens (pieces of words). A token that begins with a space starts a new word.
+function tokenStarts(tokens) {
+  const starts = [];
+  let newWord = true;
+  for (const token of Array.isArray(tokens) ? tokens : []) {
+    const text = String(token?.text || '');
+    if (text.startsWith('[_')) continue; // markers such as [_BEG_], not speech
+    if (/^\s/.test(text)) newWord = true;
+    if (!text.trim()) continue;
+    if (newWord) starts.push(Number.isFinite(token.offsets?.from) ? token.offsets.from / 1000 : NaN);
+    newWord = false;
+  }
+  return starts;
+}
+
+// Start time of every word, in source seconds, or null when the tokens don't match the words.
+function segmentWordStarts(segment, words, clipStart, clipDuration, start, end) {
+  const starts = tokenStarts(segment.tokens);
+  if (starts.length !== words.length || !starts.every(Number.isFinite)) return null;
+  let previous = start - 0.02;
+  const result = starts.map(time => {
+    // Short words can share a time; keep each one a moment after the last.
+    previous = Math.max(previous + 0.02, clipStart + Math.min(clipDuration, Math.max(0, time)));
+    return Number(previous.toFixed(3));
+  });
+  return previous < end ? result : null;
+}
+
+function splitCaptionLines(words, start, end, wordStarts) {
   const lineCount = Math.ceil(words.length / 6);
   return Array.from({ length: lineCount }, (_unused, index) => {
     const firstWord = index * 6;
     const lastWord = Math.min(firstWord + 6, words.length);
+    const line = words.slice(firstWord, lastWord).join(' ');
+    if (wordStarts) {
+      return {
+        start: wordStarts[firstWord],
+        end: lastWord < words.length ? wordStarts[lastWord] : Number(end.toFixed(3)),
+        text: line,
+        wordStarts: wordStarts.slice(firstWord, lastWord)
+      };
+    }
     return {
       start: Number((start + (end - start) * firstWord / words.length).toFixed(3)),
       end: Number((start + (end - start) * lastWord / words.length).toFixed(3)),
-      text: words.slice(firstWord, lastWord).join(' ')
+      text: line
     };
   });
 }
@@ -55,7 +91,10 @@ function parseWhisperOutput(input, clipStart, clipDuration) {
     const relativeStart = Math.min(clipDuration, Math.max(0, start));
     const relativeEnd = Math.min(clipDuration, Math.max(relativeStart, end));
     if (relativeEnd <= relativeStart) return null;
-    return splitCaptionLines(text, clipStart + relativeStart, clipStart + relativeEnd);
+    const words = text.split(/\s+/);
+    const lineStart = clipStart + relativeStart;
+    const lineEnd = clipStart + relativeEnd;
+    return splitCaptionLines(words, lineStart, lineEnd, segmentWordStarts(segment, words, clipStart, clipDuration, lineStart, lineEnd));
   }).filter(Boolean).flat();
 }
 
@@ -82,7 +121,7 @@ async function transcribe({
       '-y', '-v', 'error', '-ss', String(start), '-i', sourcePath, '-t', String(duration),
       '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', audioPath
     ], { ffmpegPath });
-    const args = [...leadingArgs, '-m', modelPath, '-f', audioPath, '-oj', '-of', outputBase, '-l', language];
+    const args = [...leadingArgs, '-m', modelPath, '-f', audioPath, '-ojf', '-of', outputBase, '-l', language];
     try {
       await execFileAsync(program, args, { timeout: WHISPER_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024, windowsHide: true });
     } catch (error) {

@@ -265,7 +265,12 @@ class QuickClipService {
     if (duration < MIN_SECONDS - 0.001 || duration > MAX_SECONDS + 0.001) throw invalid(`A clip must be ${MIN_SECONDS} to ${MAX_SECONDS} seconds long`);
     if (start < 0 || start + duration > source.duration + 0.1) throw invalid('The clip goes past the end of the video');
     const captions = (Array.isArray(input.captions) ? input.captions : []).slice(0, 300)
-      .map(caption => ({ start: Number(caption?.start), end: Number(caption?.end), text: String(caption?.text || '').slice(0, 200) }))
+      .map(caption => ({
+        start: Number(caption?.start),
+        end: Number(caption?.end),
+        text: String(caption?.text || '').slice(0, 200),
+        ...(Array.isArray(caption?.wordStarts) && { wordStarts: caption.wordStarts.slice(0, 100).map(Number) })
+      }))
       .filter(caption => Number.isFinite(caption.start) && Number.isFinite(caption.end) && caption.end > caption.start && caption.text.trim());
     return {
       start,
