@@ -24,6 +24,20 @@ function segmentTime(segment, edge) {
   return parseTimestamp(segment.timestamps?.[edge]);
 }
 
+function splitCaptionLines(text, start, end) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lineCount = Math.ceil(words.length / 6);
+  return Array.from({ length: lineCount }, (_unused, index) => {
+    const firstWord = index * 6;
+    const lastWord = Math.min(firstWord + 6, words.length);
+    return {
+      start: Number((start + (end - start) * firstWord / words.length).toFixed(3)),
+      end: Number((start + (end - start) * lastWord / words.length).toFixed(3)),
+      text: words.slice(firstWord, lastWord).join(' ')
+    };
+  });
+}
+
 function parseWhisperOutput(input, clipStart, clipDuration) {
   let output;
   try {
@@ -41,12 +55,8 @@ function parseWhisperOutput(input, clipStart, clipDuration) {
     const relativeStart = Math.min(clipDuration, Math.max(0, start));
     const relativeEnd = Math.min(clipDuration, Math.max(relativeStart, end));
     if (relativeEnd <= relativeStart) return null;
-    return {
-      start: Number((clipStart + relativeStart).toFixed(2)),
-      end: Number((clipStart + relativeEnd).toFixed(2)),
-      text
-    };
-  }).filter(Boolean);
+    return splitCaptionLines(text, clipStart + relativeStart, clipStart + relativeEnd);
+  }).filter(Boolean).flat();
 }
 
 async function transcribe({
@@ -72,8 +82,7 @@ async function transcribe({
       '-y', '-v', 'error', '-ss', String(start), '-i', sourcePath, '-t', String(duration),
       '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', audioPath
     ], { ffmpegPath });
-    const args = [...leadingArgs, '-m', modelPath, '-f', audioPath, '-oj', '-of', outputBase];
-    if (language !== 'auto') args.push('-l', language);
+    const args = [...leadingArgs, '-m', modelPath, '-f', audioPath, '-oj', '-of', outputBase, '-l', language];
     try {
       await execFileAsync(program, args, { timeout: WHISPER_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024, windowsHide: true });
     } catch (error) {

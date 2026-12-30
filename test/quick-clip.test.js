@@ -87,13 +87,15 @@ test('Quick Clip chooses saved scenes before replayed moments and replayed momen
 test('Whisper speech timestamps become editable clip-time captions', () => {
   assert.deepEqual(parseWhisperOutput(JSON.stringify({
     transcription: [
-      { offsets: { from: 500, to: 1500 }, text: 'مرحبا بالعالم' },
+      { offsets: { from: 500, to: 1500 }, text: 'مرحبا بالعالم كيف حالك اليوم صباح الخير' },
       { offsets: { from: 1500, to: 1500 }, text: 'ignored' },
-      { offsets: { from: 1600, to: 2600 }, text: '  hello world  ' }
+      { offsets: { from: 1600, to: 2600 }, text: '  hello world one two three four five six  ' }
     ]
   }), 12, 5), [
-    { start: 12.5, end: 13.5, text: 'مرحبا بالعالم' },
-    { start: 13.6, end: 14.6, text: 'hello world' }
+    { start: 12.5, end: 13.357, text: 'مرحبا بالعالم كيف حالك اليوم صباح' },
+    { start: 13.357, end: 13.5, text: 'الخير' },
+    { start: 13.6, end: 14.35, text: 'hello world one two three four' },
+    { start: 14.35, end: 14.6, text: 'five six' }
   ]);
   assert.deepEqual(parseWhisperOutput({ transcription: [] }, 0, 5), []);
 });
@@ -232,6 +234,7 @@ test('upload, find a moment and render a vertical MP4 through the API', { timeou
   fs.writeFileSync(whisperScript, `const fs = require('fs');
 const args = process.argv.slice(2);
 const language = args[args.indexOf('-l') + 1];
+if (!args.includes('-l') || !['auto', 'ar'].includes(language)) process.exit(1);
 const output = args[args.indexOf('-of') + 1] + '.json';
 fs.writeFileSync(output, JSON.stringify({ transcription: [{ offsets: { from: 500, to: 1500 }, text: language === 'ar' ? 'مرحبا بالعالم' : 'hello world' }] }));`);
   const quickClips = new QuickClipService(root, {
@@ -266,9 +269,12 @@ fs.writeFileSync(output, JSON.stringify({ transcription: [{ offsets: { from: 500
   assert.match(analysis.data.suggestions[0].thumbnail, /^data:image\/jpeg;base64,/);
   assert.equal(analysis.data.suggestions[0].duration, 5);
   assert.equal(analysis.data.method, 'loudness');
-  const transcription = await call(`/sources/${source.id}/transcribe`, 'POST', { start: 1, duration: 5, language: 'ar' });
-  assert.equal(transcription.status, 200);
-  assert.deepEqual(transcription.data.captions, [{ start: 1.5, end: 2.5, text: 'مرحبا بالعالم' }]);
+  const automaticTranscription = await call(`/sources/${source.id}/transcribe`, 'POST', { start: 1, duration: 5, language: 'auto' });
+  assert.equal(automaticTranscription.status, 200);
+  assert.deepEqual(automaticTranscription.data.captions, [{ start: 1.5, end: 2.5, text: 'hello world' }]);
+  const arabicTranscription = await call(`/sources/${source.id}/transcribe`, 'POST', { start: 1, duration: 5, language: 'ar' });
+  assert.equal(arabicTranscription.status, 200);
+  assert.deepEqual(arabicTranscription.data.captions, [{ start: 1.5, end: 2.5, text: 'مرحبا بالعالم' }]);
   assert.equal((await call(`/sources/${source.id}/render`, 'POST', { start: 5, duration: 20 })).status, 400);
   assert.equal((await call('/sources/..%2F..%2Fetc/analyze', 'POST', {})).status, 404);
 

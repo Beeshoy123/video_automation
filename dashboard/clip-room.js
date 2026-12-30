@@ -120,6 +120,7 @@
     state.analysis += 1; // drops a "loud moments" reply meant for the previous video
     state.transcription += 1;
     state.transcribing = false;
+    q('#qc-auto-caption').textContent = 'Auto captions';
     const saved = source ? recall(`video.${source.id}`) : null;
     q('#qc-script').value = saved?.script || '';
     if (saved) {
