@@ -1,0 +1,48 @@
+name: Real local transcription
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  real-transcription:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install FFmpeg, Whisper.cpp build tools and speech samples
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends build-essential cmake ffmpeg espeak-ng git ca-certificates
+
+      - name: Build Whisper.cpp
+        run: |
+          git clone --depth 1 --branch v1.7.6 --recurse-submodules https://github.com/ggml-org/whisper.cpp.git "$RUNNER_TEMP/whisper.cpp"
+          cmake -S "$RUNNER_TEMP/whisper.cpp" -B "$RUNNER_TEMP/whisper.cpp/build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/whisper.cpp/build" --config Release -j2
+          echo "WHISPER_CPP_PATH=$RUNNER_TEMP/whisper.cpp/build/bin/whisper-cli" >> "$GITHUB_ENV"
+
+      - name: Download multilingual small model
+        run: |
+          cd "$RUNNER_TEMP/whisper.cpp"
+          bash models/download-ggml-model.sh small
+          echo "WHISPER_MODEL_PATH=$RUNNER_TEMP/whisper.cpp/models/ggml-small.bin" >> "$GITHUB_ENV"
+
+      - name: Install project dependencies
+        run: npm ci
+
+      - name: Generate English and Arabic computer speech
+        run: |
+          espeak-ng -v en-us -s 135 -w "$RUNNER_TEMP/english.wav" "Hello. This is an English speech transcription test."
+          espeak-ng -v ar -s 125 -w "$RUNNER_TEMP/arabic.wav" "مرحبا. هذا اختبار صوتي باللغة العربية."
+
+      - name: Run real local transcription
+        run: node scripts/real-transcription-smoke.js "$RUNNER_TEMP/english.wav" "$RUNNER_TEMP/arabic.wav"

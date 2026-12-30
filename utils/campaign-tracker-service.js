@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs').promises;
 
-const DEFAULT_SETTINGS = Object.freeze({ ratePerThousand: 1, feePercent: 10, minimumPay: 3 });
+const DEFAULT_SETTINGS = Object.freeze({ ratePerThousand: 1, feePercent: 10, minimumPay: 3, maximumPay: 500 });
 const CHECKLIST_FIELDS = Object.freeze(['approvedFootage', 'adBanner', 'adCaption']);
 const SUBMISSION_WINDOW_MS = 30 * 60 * 1000;
 
@@ -83,7 +83,7 @@ class CampaignTrackerService {
       if (tracker.campaignId !== id || !Array.isArray(tracker.clips) || !tracker.settings) {
         throw new Error(`Campaign tracker data for "${id}" is invalid.`);
       }
-      tracker.settings = validateSettings(tracker.settings);
+      tracker.settings = validateSettings({ ...DEFAULT_SETTINGS, ...tracker.settings });
       return tracker;
     } catch (error) {
       if (error.code === 'ENOENT') return { campaignId: id, settings: { ...DEFAULT_SETTINGS }, clips: [] };
@@ -106,20 +106,20 @@ class CampaignTrackerService {
   }
 
   present(tracker) {
-    const { ratePerThousand, feePercent, minimumPay } = tracker.settings;
+    const { ratePerThousand, feePercent, minimumPay, maximumPay } = tracker.settings;
     return {
       campaignId: tracker.campaignId,
       settings: { ...tracker.settings },
       clips: tracker.clips.map(clip => {
         const grossPay = Math.round(clip.views * ratePerThousand / 1000 * 100) / 100;
         const eligibleForMinimum = grossPay >= minimumPay;
-        const estimatedPay = eligibleForMinimum
-          ? Math.round(grossPay * (1 - feePercent / 100) * 100) / 100
-          : 0;
+        const afterFee = Math.round(grossPay * (1 - feePercent / 100) * 100) / 100;
+        const capped = eligibleForMinimum && afterFee > maximumPay;
+        const estimatedPay = eligibleForMinimum ? Math.min(maximumPay, afterFee) : 0;
         const submitBy = clip.postedAt
           ? new Date(new Date(clip.postedAt).getTime() + SUBMISSION_WINDOW_MS).toISOString()
           : null;
-        return { ...clip, submitBy, grossPay, eligibleForMinimum, estimatedPay };
+        return { ...clip, submitBy, grossPay, eligibleForMinimum, capped, estimatedPay };
       })
     };
   }
@@ -146,7 +146,9 @@ function validateSettings(input) {
   const ratePerThousand = nonNegativeNumber(input.ratePerThousand, 'Rate per 1,000 views', 1_000_000);
   const feePercent = nonNegativeNumber(input.feePercent, 'Fee percentage', 100);
   const minimumPay = nonNegativeNumber(input.minimumPay, 'Minimum pay', 1_000_000);
-  return { ratePerThousand, feePercent, minimumPay };
+  const maximumPay = nonNegativeNumber(input.maximumPay, 'Maximum pay per clip', 1_000_000);
+  if (maximumPay < minimumPay) throw httpError(400, 'Maximum pay per clip must be at least the minimum pay');
+  return { ratePerThousand, feePercent, minimumPay, maximumPay };
 }
 
 function validateClipInput(input, { creating = false } = {}) {

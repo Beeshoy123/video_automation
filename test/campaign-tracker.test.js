@@ -39,12 +39,13 @@ test('campaign tracker persists checklist, posting deadline, metrics and minimum
 
   const initial = await call();
   assert.equal(initial.status, 200);
-  assert.deepEqual(initial.data.tracker.settings, { ratePerThousand: 1, feePercent: 10, minimumPay: 3 });
+  assert.deepEqual(initial.data.tracker.settings, { ratePerThousand: 1, feePercent: 10, minimumPay: 3, maximumPay: 500 });
   assert.deepEqual(initial.data.tracker.clips, []);
 
-  const settings = await call('/settings', 'PUT', { ratePerThousand: 2.5, feePercent: 12, minimumPay: 4 });
-  assert.deepEqual(settings.data.tracker.settings, { ratePerThousand: 2.5, feePercent: 12, minimumPay: 4 });
-  assert.equal((await call('/settings', 'PUT', { ratePerThousand: 2, feePercent: 101, minimumPay: 4 })).status, 400);
+  const settings = await call('/settings', 'PUT', { ratePerThousand: 2.5, feePercent: 12, minimumPay: 4, maximumPay: 100 });
+  assert.deepEqual(settings.data.tracker.settings, { ratePerThousand: 2.5, feePercent: 12, minimumPay: 4, maximumPay: 100 });
+  assert.equal((await call('/settings', 'PUT', { ratePerThousand: 2, feePercent: 101, minimumPay: 4, maximumPay: 100 })).status, 400);
+  assert.equal((await call('/settings', 'PUT', { ratePerThousand: 2, feePercent: 10, minimumPay: 4, maximumPay: 3 })).status, 400);
 
   const created = await call('/clips', 'POST', {
     title: 'Launch highlight',
@@ -90,9 +91,13 @@ test('campaign tracker persists checklist, posting deadline, metrics and minimum
   assert.equal(saved.estimatedPay, 6.6);
   assert.equal(saved.checklist.adCaption, true);
 
+  const capped = await call('/settings', 'PUT', { ratePerThousand: 2.5, feePercent: 12, minimumPay: 4, maximumPay: 5 });
+  assert.equal(capped.data.tracker.clips[0].estimatedPay, 5);
+  assert.equal(capped.data.tracker.clips[0].capped, true);
+
   const persisted = await tracker.get('new-campaign');
   assert.equal(persisted.clips[0].postUrl, 'https://example.com/posted-clip');
-  assert.equal(persisted.clips[0].estimatedPay, 6.6);
+  assert.equal(persisted.clips[0].estimatedPay, 5);
   assert.equal((await call(`/clips/${clip.id}`, 'PUT', {
     title: 'Invalid link',
     postUrl: 'javascript:alert(1)',
@@ -101,4 +106,20 @@ test('campaign tracker persists checklist, posting deadline, metrics and minimum
     approval: 'pending',
     checklist: { approvedFootage: false, adBanner: false, adCaption: false }
   })).status, 400);
+});
+
+test('campaign tracker adds the default maximum pay when loading older tracker files', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'campaign-tracker-legacy-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const tracker = new CampaignTrackerService(root);
+  const file = tracker.filePath('legacy-campaign');
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, JSON.stringify({
+    campaignId: 'legacy-campaign',
+    settings: { ratePerThousand: 1, feePercent: 10, minimumPay: 3 },
+    clips: []
+  }));
+  assert.deepEqual((await tracker.get('legacy-campaign')).settings, {
+    ratePerThousand: 1, feePercent: 10, minimumPay: 3, maximumPay: 500
+  });
 });
