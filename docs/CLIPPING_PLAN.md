@@ -46,13 +46,13 @@ Example only: 10 clips x 5,000 views x $1.00 / 1,000 = $50, or $45 after the fee
 | # | Idea | Already exists in | Status |
 |---|---|---|---|
 | 1 | Auto captions from speech | Clips Kitty, SupoClip | Done |
-| 2 | Edit those caption lines | Clips Kitty, SupoClip | Try their tools first |
+| 2 | Edit those caption lines | Clips Kitty, SupoClip | Done |
 | 3 | Arabic word highlight | SupoClip (likely) | Later |
 | 4 | Pick moments from what is said | Clips Kitty, SupoClip | Try their tools first |
 | 5 | Fix the 17-second lead-in bug | Ours | Done |
 | 6 | `#ad` on screen | Ours (top banner) | Works today |
-| 7 | Campaign checklist | Ours and Clips Kitty, partly | Later |
-| 8 | 30-minute timer, views, money | Clips Kitty tracks submissions | Later |
+| 7 | Campaign checklist | Ours and Clips Kitty, partly | Done |
+| 8 | 30-minute timer, views, money | Clips Kitty tracks submissions | Done |
 | 9 | YouTube "most replayed" moments | youtube-heatmap-clipper | Done |
 | 10 | Auto-crop that follows the speaker | Clips Kitty, SupoClip | Try their tools first |
 
@@ -61,8 +61,8 @@ Example only: 10 clips x 5,000 views x $1.00 / 1,000 = $50, or $45 after the fee
 | | Ours | [Clips Kitty](https://github.com/ColinGPT9/clips-studio) | [SupoClip](https://github.com/FujiwaraChoki/supoclip) |
 |---|---|---|---|
 | GitHub stars | n/a | 953 | 4,668 |
-| Auto captions | No | Yes | Yes |
-| Arabic | Typed only | Arabic style | Right-to-left support |
+| Auto captions | Yes (local Whisper.cpp) | Yes | Yes |
+| Arabic | Yes (local Whisper.cpp) | Arabic style | Right-to-left support |
 | Setup | Light | Windows 10/11, 16 GB RAM | Docker |
 | License | MIT | Apache-2.0 | Noncommercial, with a solo-creator exception |
 

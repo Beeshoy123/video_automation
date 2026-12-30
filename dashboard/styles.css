@@ -975,6 +975,30 @@ label:has(input:disabled) > span { color: var(--muted); }
 .campaign-lock-list { display: grid; gap: 13px; color: var(--muted); font-size: 12px; }
 .campaign-assets-panel { margin-bottom: 18px; }
 .campaign-compliance-panel { margin-bottom: 18px; }
+.campaign-tracker-panel { display: grid; gap: 16px; margin-bottom: 18px; }
+.campaign-tracker-settings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.campaign-tracker-settings button { min-height: 42px; justify-self: start; }
+.campaign-tracker-new { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, .35fr); gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+.campaign-checklist { display: grid; gap: 5px; min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.campaign-checklist legend { padding: 0 5px; color: var(--text-2); font-size: 11px; font-weight: 700; }
+.campaign-checklist label { display: flex; align-items: center; gap: 9px; min-height: 42px; color: var(--text-2); font-size: 12px; }
+.campaign-checklist input { width: 18px; height: 18px; flex: 0 0 18px; accent-color: var(--green); }
+.campaign-tracker-new .campaign-checklist, .campaign-tracker-new > button { grid-column: 1 / -1; }
+.campaign-tracker-list { display: grid; gap: 12px; }
+.campaign-tracker-clip { display: grid; gap: 12px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.018); }
+.campaign-tracker-clip-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+.campaign-tracker-clip-heading h3 { margin: 0 0 3px; font-size: 15px; }
+.campaign-tracker-meta, .campaign-tracker-pay-note { color: var(--muted); font-size: 11px; }
+.campaign-tracker-pay { white-space: nowrap; color: var(--green); font-size: 13px; }
+.campaign-countdown { margin: 0; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.campaign-countdown.running { color: var(--amber); }
+.campaign-countdown.expired { color: var(--red); }
+.campaign-countdown.not-started { color: var(--muted); font-size: 11px; font-weight: 500; }
+.campaign-tracker-clip-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.campaign-tracker-clip-form .campaign-checklist, .campaign-tracker-clip-actions { grid-column: 1 / -1; }
+.campaign-tracker-clip-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.campaign-tracker-clip-actions button { min-height: 42px; }
+.campaign-tracker-pay-note { margin-top: -6px; }
 .campaign-compliance-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
 .campaign-compliance-check { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 9px; font-size: 11px; }
 .campaign-compliance-check span { font-weight: 800; }
@@ -1118,6 +1142,7 @@ label:has(input:disabled) > span { color: var(--muted); }
   .campaign-render-options { grid-template-columns: 1fr; }
   .campaign-asset { align-items: start; flex-direction: column; }
   .campaign-asset > div:last-child { justify-items: start; }
+  .campaign-tracker-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
   .studio-hero { grid-template-columns: 1fr; gap: 20px; padding: 24px; }
@@ -1160,6 +1185,12 @@ label:has(input:disabled) > span { color: var(--muted); }
   .ready-state-heading { flex-direction: column-reverse; }
   .ready-state-actions { flex-direction: column; }
   .ready-state-actions .button { width: 100%; }
+  .campaign-tracker-settings, .campaign-tracker-new, .campaign-tracker-clip-form { grid-template-columns: minmax(0, 1fr); }
+  .campaign-tracker-new .campaign-checklist, .campaign-tracker-new > button,
+  .campaign-tracker-clip-form .campaign-checklist, .campaign-tracker-clip-actions { grid-column: 1; }
+  .campaign-tracker-clip-heading { flex-direction: column; }
+  .campaign-tracker-pay { white-space: normal; }
+  .campaign-tracker-settings button, .campaign-tracker-clip-actions button { width: 100%; }
 }
 
 /* ============ Rooms ============

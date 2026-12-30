@@ -9,7 +9,9 @@ const ui = {
   overviewStatus: 'Ready',
   refreshing: false,
   toastTimer: null,
-  retentionSnapshotId: null
+  retentionSnapshotId: null,
+  campaignTracker: { campaignId: null, tracker: null, loading: false, error: null },
+  campaignTrackerRequest: 0
 };
 
 const $ = selector => document.querySelector(selector);
@@ -265,7 +267,121 @@ function renderCampaignIntake(intake = {}) {
     const rightsAction = rightsConfirmed ? '' : `<form class="campaign-rights-form" data-campaign-rights-form="${escapeHTML(asset.id)}"><label><input name="confirmed" type="checkbox" required><span>I own or have permission to use this video.</span></label><button type="submit" class="button secondary small">Confirm rights</button></form>`;
     return `<article class="campaign-asset"><div><strong>${escapeHTML(asset.filename)}</strong><span>${escapeHTML(asset.mimeType)} · ${(Number(asset.sizeBytes || 0) / 1024 / 1024).toFixed(1)} MB</span></div><div><span class="status ${rightsConfirmed ? 'success' : 'warning'}">${rightsConfirmed ? 'Rights confirmed' : 'Rights confirmation needed'}</span><small>SHA-256 ${escapeHTML(asset.sha256.slice(0, 16))}… · ${formatDate(asset.rightsConfirmedAt || asset.provenance?.capturedAt)}</small>${rightsAction}<button type="button" class="button secondary small" data-analyze-campaign-asset="${escapeHTML(asset.id)}">Analyze highlights</button></div></article>`;
   }).join('') : empty('Upload the first campaign video to begin clip selection.');
+  loadCampaignTracker(campaign.id);
 }
+
+async function loadCampaignTracker(campaignId, force = false) {
+  const state = ui.campaignTracker;
+  if (!campaignId || (!force && state.campaignId === campaignId && (state.tracker || state.error))) return;
+  if (state.loading && state.campaignId === campaignId) return;
+  const request = ++ui.campaignTrackerRequest;
+  state.campaignId = campaignId;
+  state.loading = true;
+  state.error = null;
+  renderCampaignTracker();
+  try {
+    const response = await api(`/api/campaigns/${encodeURIComponent(campaignId)}/tracker`);
+    if (request !== ui.campaignTrackerRequest || activeCampaign().id !== campaignId) return;
+    state.tracker = response.tracker;
+  } catch (error) {
+    if (request !== ui.campaignTrackerRequest) return;
+    state.tracker = null;
+    state.error = error.message;
+  } finally {
+    if (request === ui.campaignTrackerRequest) {
+      state.loading = false;
+      renderCampaignTracker();
+    }
+  }
+}
+
+function setCampaignTracker(campaignId, tracker) {
+  if (activeCampaign().id !== campaignId) return;
+  ui.campaignTracker.campaignId = campaignId;
+  ui.campaignTracker.tracker = tracker;
+  ui.campaignTracker.loading = false;
+  ui.campaignTracker.error = null;
+  renderCampaignTracker();
+}
+
+function renderCampaignTracker() {
+  const state = ui.campaignTracker;
+  const status = $('#campaign-tracker-status');
+  const settingsForm = $('#campaign-tracker-settings-form');
+  const list = $('#campaign-tracker-list');
+  if (!status || !settingsForm || !list) return;
+  if (state.loading) {
+    status.textContent = 'Loading';
+    status.className = 'status warning';
+    list.innerHTML = empty('Loading campaign tracker…');
+    return;
+  }
+  if (state.error) {
+    status.textContent = 'Unavailable';
+    status.className = 'status warning';
+    list.innerHTML = `<div class="empty">${escapeHTML(state.error)}</div><button type="button" class="button secondary small" data-campaign-tracker-retry>Try again</button>`;
+    return;
+  }
+  const tracker = state.tracker;
+  if (!tracker) {
+    status.textContent = 'Choose a campaign';
+    status.className = 'status warning';
+    list.innerHTML = empty('Select a campaign to load its clip tracker.');
+    return;
+  }
+  status.textContent = `${tracker.clips.length} clip${tracker.clips.length === 1 ? '' : 's'} tracked`;
+  status.className = 'status success';
+  for (const [name, value] of Object.entries(tracker.settings)) {
+    if (settingsForm.elements[name]) settingsForm.elements[name].value = value;
+  }
+  list.innerHTML = tracker.clips.length
+    ? tracker.clips.map(clip => renderCampaignTrackerClip(clip)).join('')
+    : empty('Add a clip before posting to keep its checklist and submission deadline together.');
+  updateCampaignCountdowns();
+}
+
+function renderCampaignTrackerClip(clip) {
+  const deadline = clip.submitBy || '';
+  const feePercent = ui.campaignTracker.tracker?.settings.feePercent ?? 0;
+  const checklist = [
+    ['approvedFootage', 'Approved campaign footage'],
+    ['adBanner', '#ad in video banner'],
+    ['adCaption', '#ad in post caption']
+  ];
+  return `<article class="campaign-tracker-clip">
+    <div class="campaign-tracker-clip-heading"><div><h3>${escapeHTML(clip.title)}</h3><span class="campaign-tracker-meta">${clip.postedAt ? `Posted ${escapeHTML(formatDate(clip.postedAt))}` : 'Not posted yet'}</span></div><strong class="campaign-tracker-pay">Estimated pay: $${Number(clip.estimatedPay).toFixed(2)}</strong></div>
+    <p class="campaign-countdown ${clip.postedAt ? 'running' : 'not-started'}" ${deadline ? `data-campaign-deadline="${escapeHTML(deadline)}"` : ''}>${clip.postedAt ? '' : 'Timer starts when you mark this clip posted.'}</p>
+    <form class="campaign-tracker-clip-form" data-tracker-clip="${escapeHTML(clip.id)}">
+      <label><span>Clip or post name</span><input name="title" maxlength="120" value="${escapeHTML(clip.title)}" required></label>
+      <label><span>Post link</span><input name="postUrl" type="url" maxlength="2048" placeholder="https://…" value="${escapeHTML(clip.postUrl)}"></label>
+      <label><span>Minutes spent</span><input name="minutesSpent" type="number" min="0" max="100000" step="0.1" value="${escapeHTML(clip.minutesSpent)}" required></label>
+      <label><span>Views</span><input name="views" type="number" min="0" max="1000000000000" step="1" value="${escapeHTML(clip.views)}" required></label>
+      <label><span>Approval</span><select name="approval"><option value="pending" ${clip.approval === 'pending' ? 'selected' : ''}>Pending</option><option value="approved" ${clip.approval === 'approved' ? 'selected' : ''}>Approved</option><option value="rejected" ${clip.approval === 'rejected' ? 'selected' : ''}>Rejected</option></select></label>
+      <fieldset class="campaign-checklist"><legend>Campaign checklist</legend>${checklist.map(([name, text]) => `<label><input name="${name}" type="checkbox" ${clip.checklist?.[name] ? 'checked' : ''}><span>${text}</span></label>`).join('')}</fieldset>
+      <div class="campaign-tracker-clip-actions"><button type="submit" class="button secondary small">Save clip details</button>${clip.postedAt ? '<span class="campaign-tracker-meta">30-minute timer already started</span>' : `<button type="button" class="button primary small" data-campaign-post-now="${escapeHTML(clip.id)}">Posted now — start timer</button>`}</div>
+    </form>
+    <small class="campaign-tracker-pay-note">${clip.eligibleForMinimum ? `Estimated after ${Number(feePercent)}% fee` : 'Below the minimum pay threshold'}</small>
+  </article>`;
+}
+
+function updateCampaignCountdowns() {
+  document.querySelectorAll('[data-campaign-deadline]').forEach(node => {
+    const deadline = new Date(node.dataset.campaignDeadline).getTime();
+    const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    if (seconds === 0) {
+      node.textContent = 'Submission window ended';
+      node.classList.add('expired');
+      node.classList.remove('running');
+      return;
+    }
+    const minutes = Math.floor(seconds / 60);
+    node.textContent = `Submit within ${String(minutes).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+    node.classList.add('running');
+    node.classList.remove('expired');
+  });
+}
+
+setInterval(updateCampaignCountdowns, 1000);
 
 // ===== HOME AND LIBRARY · jobs, readiness, review queue, calendar =====
 function renderLiveStageBar(jobs = [], pipeline = []) {
@@ -2206,6 +2322,87 @@ $('#refresh-button')?.addEventListener('click', () => refreshDashboard());
 $('#pipeline-filter').addEventListener('change', () => renderPipeline(ui.state?.pipeline || []));
 
 // ===== ROOM 2 · CLIP TO SHORTS · campaign upload, highlights, compliance, export =====
+$('#campaign-tracker-settings-form')?.addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const campaign = activeCampaign();
+  try {
+    const response = await api(`/api/campaigns/${encodeURIComponent(campaign.id)}/tracker/settings`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        ratePerThousand: Number(form.elements.ratePerThousand.value),
+        feePercent: Number(form.elements.feePercent.value),
+        minimumPay: Number(form.elements.minimumPay.value)
+      })
+    });
+    setCampaignTracker(campaign.id, response.tracker);
+    showToast('Campaign pay settings saved.');
+  } catch (error) { showToast(error.message, 'error'); }
+});
+
+$('#campaign-tracker-new-form')?.addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const campaign = activeCampaign();
+  try {
+    const response = await api(`/api/campaigns/${encodeURIComponent(campaign.id)}/tracker/clips`, {
+      method: 'POST',
+      body: JSON.stringify({
+        title: form.elements.title.value,
+        minutesSpent: Number(form.elements.minutesSpent.value),
+        checklist: {
+          approvedFootage: form.elements.approvedFootage.checked,
+          adBanner: form.elements.adBanner.checked,
+          adCaption: form.elements.adCaption.checked
+        }
+      })
+    });
+    form.reset();
+    setCampaignTracker(campaign.id, response.tracker);
+    showToast('Clip added to the campaign tracker.');
+  } catch (error) { showToast(error.message, 'error'); }
+});
+
+$('#campaign-tracker-list')?.addEventListener('submit', async event => {
+  const form = event.target.closest('[data-tracker-clip]');
+  if (!form) return;
+  event.preventDefault();
+  const campaign = activeCampaign();
+  try {
+    const response = await api(`/api/campaigns/${encodeURIComponent(campaign.id)}/tracker/clips/${encodeURIComponent(form.dataset.trackerClip)}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        title: form.elements.title.value,
+        postUrl: form.elements.postUrl.value,
+        minutesSpent: Number(form.elements.minutesSpent.value),
+        views: Number(form.elements.views.value),
+        approval: form.elements.approval.value,
+        checklist: {
+          approvedFootage: form.elements.approvedFootage.checked,
+          adBanner: form.elements.adBanner.checked,
+          adCaption: form.elements.adCaption.checked
+        }
+      })
+    });
+    setCampaignTracker(campaign.id, response.tracker);
+    showToast('Campaign clip details saved.');
+  } catch (error) { showToast(error.message, 'error'); }
+});
+
+$('#campaign-tracker-list')?.addEventListener('click', async event => {
+  const retry = event.target.closest('[data-campaign-tracker-retry]');
+  if (retry) return loadCampaignTracker(activeCampaign().id, true);
+  const posted = event.target.closest('[data-campaign-post-now]');
+  if (!posted) return;
+  const campaign = activeCampaign();
+  posted.disabled = true;
+  try {
+    const response = await api(`/api/campaigns/${encodeURIComponent(campaign.id)}/tracker/clips/${encodeURIComponent(posted.dataset.campaignPostNow)}/post`, { method: 'POST' });
+    setCampaignTracker(campaign.id, response.tracker);
+    showToast('30-minute submission countdown started.');
+  } catch (error) { showToast(error.message, 'error'); }
+});
+
 $('#campaign-upload-form')?.addEventListener('submit', async event => {
   event.preventDefault();
   const file = $('#campaign-source-file').files[0];
