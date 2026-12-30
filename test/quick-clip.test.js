@@ -32,10 +32,21 @@ test('loud moments do not overlap and skip silence', () => {
   levels.fill(0.5, 40, 60);
   levels.fill(0.3, 100, 120);
   const windows = suggestWindows(levels, 75, 10, 5);
-  assert.deepEqual(windows.map(window => window.start), [3, 33]);
-  assert.equal(windows[0].reason.includes('17 seconds of lead-in'), true);
+  assert.deepEqual(windows.map(window => window.start), [14.33, 44.33]);
+  assert.equal(windows[0].reason.includes('6 seconds of lead-in'), true);
   assert.equal(typeof windows[0].score, 'number');
   assert.deepEqual(suggestWindows(Array(150).fill(0), 75, 10, 5), []);
+});
+
+test('loud moments stay inside clips from 5 to 60 seconds', () => {
+  const levels = Array(240).fill(0.001);
+  levels[100] = 0.8;
+  for (const clipSeconds of [5, 15, 30, 45, 60]) {
+    const [window] = suggestWindows(levels, 120, clipSeconds, 1);
+    const peakTime = 50;
+    assert.ok(window.start <= peakTime && peakTime < window.start + window.duration,
+      `${peakTime}s should be inside the ${clipSeconds}s clip`);
+  }
 });
 
 function scoreFrame(value) {
