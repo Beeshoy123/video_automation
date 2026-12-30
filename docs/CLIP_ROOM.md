@@ -38,9 +38,29 @@ Paste a link to one video under **Add video**. The app downloads it to your comp
 | Trim | Start time and length (5 to 60 seconds) |
 | Frame | Fill, Blur background or Fit; left/right focus; zoom |
 | Extras | Top banner, channel tag, progress bar |
-| Captions | Paste the words and spread them across the clip, or add lines one by one |
+| Captions | Generate local English or Arabic speech captions, paste and spread words, or add lines one by one |
 
-Moments are suggested by loudness, stable score changes, or saved scene timing, not by what is said. Captions are typed or pasted; there is no speech-to-text. Your moments, captions and style are remembered in this browser only. Only clip video you have the right to use.
+Auto captions use [Whisper.cpp](https://github.com/ggml-org/whisper.cpp) and run locally; no paid API or account is used. Install its `whisper-cli` executable and download the multilingual `ggml-small.bin` model (not an English-only model). The small model uses about 850 MB of memory. Set `WHISPER_MODEL_PATH` to the model file. If `whisper-cli` is not on your PATH, also set `WHISPER_CPP_PATH` to its executable. Restart the app after setting these paths. The executable and model are separate from `npm install`; after downloading them, transcription works offline.
+
+On Windows, for example, set the paths in PowerShell before starting the app:
+
+```powershell
+$env:WHISPER_CPP_PATH = "C:\whisper.cpp\build\bin\whisper-cli.exe"
+$env:WHISPER_MODEL_PATH = "C:\whisper.cpp\models\ggml-small.bin"
+npm start
+```
+
+On macOS or Linux, use the matching paths to your build and model:
+
+```sh
+export WHISPER_CPP_PATH="$HOME/whisper.cpp/build/bin/whisper-cli"
+export WHISPER_MODEL_PATH="$HOME/whisper.cpp/models/ggml-small.bin"
+npm start
+```
+
+To try it, open **Clip → My channel**, choose a video and a 5–60 second clip, select automatic, English or Arabic, then click **Auto captions**. Automatic mode is passed explicitly to Whisper.cpp so it can detect English or Arabic instead of falling back to English. Captions are split into lines of up to six words; review and edit every generated line and its timing before clicking **Make clip**. If the clip already has caption lines, the app asks before replacing them. Pasting words, spreading them across the clip and adding lines by hand still work.
+
+Moments are suggested by loudness, replayed YouTube heatmaps, stable score changes, or saved scene timing, not by what is said. Your moments, captions and style are remembered in this browser only. Only clip video you have the right to use.
 
 ## Campaign
 
@@ -56,8 +76,8 @@ Campaign source videos, logos, rights confirmations, and export files stay in th
 
 | File | Job |
 |---|---|
-| `utils/quick-clip-service.js` | My channel uploads, loudness analysis, and render requests |
-| `utils/clip-engine/` | Shared moment, framing, caption, and render parts |
+| `utils/quick-clip-service.js` | My channel uploads, speech transcription, moment analysis, and rendering |
+| `utils/clip-engine/` | Shared moment, transcription, framing, caption, and render parts |
 | `utils/shorts-repurposing-service.js` | Library Shorts drafts, shared-engine rendering, and approval/scheduling locks |
 | `utils/campaign-intake-service.js` | Campaign briefs, footage rights, captions, compliance, and export |
 | `utils/campaign-media-provider.js` | Campaign media analysis and FFmpeg integration |

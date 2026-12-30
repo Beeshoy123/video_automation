@@ -14,6 +14,7 @@ const { registerClipRoutes } = require('../routes/clip-routes');
 const { findStableChanges, scoreChangeSuggestions, findScoreMoments, validateBox } = require('../utils/clip-engine/scoreboard-finding');
 const { findSceneMoments } = require('../utils/clip-engine/scene-finding');
 const { findReplayedMoments } = require('../utils/clip-engine/finding');
+const { parseWhisperOutput, transcribe } = require('../utils/clip-engine/transcription');
 
 const ffmpeg = fs.existsSync(getFFmpegPath()) ? getFFmpegPath() : 'ffmpeg';
 
@@ -81,6 +82,30 @@ test('Quick Clip chooses saved scenes before replayed moments and replayed momen
   const scenes = await quickClips.analyze(source.id, { clipSeconds: 15 });
   assert.equal(scenes.method, 'scenes');
   assert.equal(scenes.suggestions[0].reason, 'Saved scene');
+});
+
+test('Whisper speech timestamps become editable clip-time captions', () => {
+  assert.deepEqual(parseWhisperOutput(JSON.stringify({
+    transcription: [
+      { offsets: { from: 500, to: 1500 }, text: 'مرحبا بالعالم كيف حالك اليوم صباح الخير' },
+      { offsets: { from: 1500, to: 1500 }, text: 'ignored' },
+      { offsets: { from: 1600, to: 2600 }, text: '  hello world one two three four five six  ' }
+    ]
+  }), 12, 5), [
+    { start: 12.5, end: 13.357, text: 'مرحبا بالعالم كيف حالك اليوم صباح' },
+    { start: 13.357, end: 13.5, text: 'الخير' },
+    { start: 13.6, end: 14.35, text: 'hello world one two three four' },
+    { start: 14.35, end: 14.6, text: 'five six' }
+  ]);
+  assert.deepEqual(parseWhisperOutput({ transcription: [] }, 0, 5), []);
+});
+
+test('local transcription explains when the multilingual model is not installed', async () => {
+  const missingModel = path.join(os.tmpdir(), `missing-whisper-${process.pid}.bin`);
+  await assert.rejects(
+    transcribe({ sourcePath: 'unused.mp4', start: 0, duration: 5, modelPath: missingModel }),
+    error => error.status === 503 && /WHISPER_MODEL_PATH/.test(error.message)
+  );
 });
 
 test('loud moments stay inside clips from 5 to 60 seconds', () => {
@@ -203,7 +228,19 @@ test('upload, find a moment and render a vertical MP4 through the API', { timeou
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'quick-clip-'));
   const input = path.join(root, 'in.mp4');
   execFileSync(ffmpeg, ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=440', '-t', '8', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', input]);
-  const quickClips = new QuickClipService(root);
+  const whisperScript = path.join(root, 'fake-whisper.js');
+  const modelPath = path.join(root, 'fake-model.bin');
+  fs.writeFileSync(modelPath, 'test model');
+  fs.writeFileSync(whisperScript, `const fs = require('fs');
+const args = process.argv.slice(2);
+const language = args[args.indexOf('-l') + 1];
+if (!args.includes('-l') || !['auto', 'ar'].includes(language)) process.exit(1);
+const output = args[args.indexOf('-of') + 1] + '.json';
+fs.writeFileSync(output, JSON.stringify({ transcription: [{ offsets: { from: 500, to: 1500 }, text: language === 'ar' ? 'مرحبا بالعالم' : 'hello world' }] }));`);
+  const quickClips = new QuickClipService(root, {
+    whisperCommand: [process.execPath, whisperScript],
+    whisperModelPath: modelPath
+  });
   const app = express();
   app.use(express.json());
   registerClipRoutes({ app, quickClips, requireAPIKey: () => (_req, _res, next) => next() });
@@ -232,6 +269,12 @@ test('upload, find a moment and render a vertical MP4 through the API', { timeou
   assert.match(analysis.data.suggestions[0].thumbnail, /^data:image\/jpeg;base64,/);
   assert.equal(analysis.data.suggestions[0].duration, 5);
   assert.equal(analysis.data.method, 'loudness');
+  const automaticTranscription = await call(`/sources/${source.id}/transcribe`, 'POST', { start: 1, duration: 5, language: 'auto' });
+  assert.equal(automaticTranscription.status, 200);
+  assert.deepEqual(automaticTranscription.data.captions, [{ start: 1.5, end: 2.5, text: 'hello world' }]);
+  const arabicTranscription = await call(`/sources/${source.id}/transcribe`, 'POST', { start: 1, duration: 5, language: 'ar' });
+  assert.equal(arabicTranscription.status, 200);
+  assert.deepEqual(arabicTranscription.data.captions, [{ start: 1.5, end: 2.5, text: 'مرحبا بالعالم' }]);
   assert.equal((await call(`/sources/${source.id}/render`, 'POST', { start: 5, duration: 20 })).status, 400);
   assert.equal((await call('/sources/..%2F..%2Fetc/analyze', 'POST', {})).status, 404);
 

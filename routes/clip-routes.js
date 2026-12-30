@@ -67,6 +67,11 @@ function registerClipRoutes({ app, quickClips, requireAPIKey }) {
     res.json({ success: true, ...result });
   }));
 
+  app.post('/api/clips/sources/:sourceId/transcribe', protect, handle(async (req, res) => {
+    const captions = await quickClips.transcribe(req.params.sourceId, req.body || {});
+    res.json({ success: true, captions });
+  }));
+
   app.post('/api/clips/sources/:sourceId/render', protect, handle(async (req, res) => {
     const { sourceId } = req.params;
     const source = await quickClips.getSource(sourceId);

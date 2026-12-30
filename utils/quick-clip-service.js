@@ -10,6 +10,7 @@ const { getFFmpegPath, probeMedia, runFFmpeg } = require('./ffmpeg');
 const { finding, framing, captions, rendering } = require('./clip-engine');
 const { CAPTION_STYLES } = captions;
 const linkImport = require('./link-import');
+const localTranscription = require('./clip-engine/transcription');
 const { findSceneMoments } = require('./clip-engine/scene-finding');
 const { findScoreMoments } = require('./clip-engine/scoreboard-finding');
 
@@ -30,6 +31,8 @@ class QuickClipService {
     this.fontsDir = path.resolve(__dirname, '..', 'dashboard', 'fonts');
     this.maxUploadBytes = Number(options.maxUploadBytes || Number(process.env.MAX_CLIP_UPLOAD_GB || 4) * 1024 ** 3);
     this.downloader = options.downloader; // defaults to yt-dlp
+    this.whisperCommand = options.whisperCommand;
+    this.whisperModelPath = options.whisperModelPath;
     this.db = options.db || null;
   }
 
@@ -152,6 +155,22 @@ class QuickClipService {
   // ----- loudness analysis -----
   async audioLevels(filePath) {
     return finding.audioLevels(filePath, this.run.bind(this));
+  }
+
+  async transcribe(sourceId, { start, duration, language = 'auto' } = {}) {
+    const source = await this.getSource(sourceId);
+    const settings = this.cleanSettings(source, { start, duration });
+    if (!source.hasAudio) throw invalid('This video has no audio to transcribe.');
+    return localTranscription.transcribe({
+      sourcePath: path.join(this.folder(sourceId), source.file),
+      start: settings.start,
+      duration: settings.duration,
+      ffmpegPath: this.ffmpegPath(),
+      modelPath: this.whisperModelPath,
+      command: this.whisperCommand,
+      language,
+      run: args => this.run(args)
+    });
   }
 
   async analyze(sourceId, { clipSeconds = 30, maxClips = 5 } = {}) {
