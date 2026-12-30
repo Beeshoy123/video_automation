@@ -45,7 +45,7 @@ Example only: 10 clips x 5,000 views x $1.00 / 1,000 = $50, or $45 after the fee
 
 | # | Idea | Already exists in | Status |
 |---|---|---|---|
-| 1 | Auto captions from speech | Clips Kitty, SupoClip | Try their tools first |
+| 1 | Auto captions from speech | Clips Kitty, SupoClip | Done |
 | 2 | Edit those caption lines | Clips Kitty, SupoClip | Try their tools first |
 | 3 | Arabic word highlight | SupoClip (likely) | Later |
 | 4 | Pick moments from what is said | Clips Kitty, SupoClip | Try their tools first |

@@ -15,7 +15,7 @@
 
   const MIN_SECONDS = 5;
   const MAX_SECONDS = 60;
-  const state = { sources: [], source: null, suggestions: [], waveform: [], scoreBox: null, scoreDraft: null, scoreBoxMode: false, scoreStart: null, start: 0, length: 30, layout: 'fill', captions: [], localUrls: new Map(), busy: false, drawing: false, analysis: 0 };
+  const state = { sources: [], source: null, suggestions: [], waveform: [], scoreBox: null, scoreDraft: null, scoreBoxMode: false, scoreStart: null, start: 0, length: 30, layout: 'fill', captions: [], localUrls: new Map(), busy: false, transcribing: false, transcription: 0, drawing: false, analysis: 0 };
 
   // ----- remembered work (this browser only) -----
   const STORE = 'clipRoom.v1';
@@ -118,6 +118,8 @@
     state.start = 0;
     state.length = source ? Math.min(Number(q('#qc-length').value), source.duration, MAX_SECONDS) : 30;
     state.analysis += 1; // drops a "loud moments" reply meant for the previous video
+    state.transcription += 1;
+    state.transcribing = false;
     const saved = source ? recall(`video.${source.id}`) : null;
     q('#qc-script').value = saved?.script || '';
     if (saved) {
@@ -144,7 +146,7 @@
       video.removeAttribute('src');
       video.load();
     }
-    for (const id of ['#qc-analyze', '#qc-delete', '#qc-play', '#qc-render', '#qc-here', '#qc-end-here']) q(id).disabled = !source;
+    for (const id of ['#qc-analyze', '#qc-delete', '#qc-play', '#qc-render', '#qc-here', '#qc-end-here', '#qc-auto-caption']) q(id).disabled = !source;
     q('#qc-score-mode').disabled = !source;
     q('#qc-score-detect').disabled = !source || !state.scoreBox;
     q('#qc-score-mode').setAttribute('aria-pressed', 'false');
@@ -573,10 +575,55 @@
     return showToast('Captions spread evenly across the clip. Adjust the times if they drift.');
   }
 
+  async function autoCaption() {
+    const source = state.source;
+    if (!source || state.busy || state.transcribing) return;
+    const start = state.start;
+    const duration = state.length;
+    const end = start + duration;
+    const request = ++state.transcription;
+    const button = q('#qc-auto-caption');
+    const originalText = button.textContent;
+    state.transcribing = true;
+    button.disabled = true;
+    q('#qc-render').disabled = true;
+    button.textContent = 'Transcribing…';
+    try {
+      const result = await api(`${sourceUrl(source.id)}/transcribe`, {
+        method: 'POST',
+        body: JSON.stringify({ start, duration, language: q('#qc-caption-language').value })
+      });
+      if (request !== state.transcription || source.id !== state.source?.id) return;
+      if (!Array.isArray(result.captions)) throw new Error('The transcription response did not contain caption lines.');
+      const captions = result.captions
+        .filter(caption => caption && Number.isFinite(caption.start) && Number.isFinite(caption.end) &&
+          caption.end > caption.start && typeof caption.text === 'string' && caption.text.trim())
+        .map(caption => ({ start: caption.start, end: caption.end, text: caption.text.trim() }));
+      if (!captions.length) return showToast('No speech was found in this clip.');
+      const existing = state.captions.filter(caption => caption.text.trim() && caption.start < end && caption.end > start);
+      if (existing.length && !confirm(`Replace ${existing.length} caption line(s) in this clip with auto captions?`)) return;
+      state.captions = state.captions.filter(caption => caption.end <= start || caption.start >= end);
+      state.captions.push(...captions);
+      state.captions.sort((a, b) => a.start - b.start);
+      renderCaptions();
+      save();
+      showToast('Auto captions added. Review and edit every line before making the clip.');
+    } catch (error) {
+      if (request === state.transcription) fail(error);
+    } finally {
+      if (request === state.transcription) {
+        state.transcribing = false;
+        button.disabled = !state.source;
+        button.textContent = originalText;
+        q('#qc-render').disabled = !state.source || state.busy;
+      }
+    }
+  }
+
   // ----- render -----
   async function renderClip() {
     const source = state.source;
-    if (!source || state.busy) return;
+    if (!source || state.busy || state.transcribing) return;
     const lost = captionReach().outside.length;
     if (lost && !confirm(`${lost} caption line(s) are outside this clip and won't appear. Make the clip anyway?`)) return;
     await followRender(async () => {
@@ -603,6 +650,7 @@
   async function followRender(begin) {
     state.busy = true;
     const button = q('#qc-render');
+    q('#qc-auto-caption').disabled = true;
     const bar = q('#qc-render-bar');
     button.disabled = true;
     q('#qc-render-progress').classList.remove('hidden');
@@ -626,6 +674,7 @@
       state.busy = false;
       button.disabled = !state.source;
       button.textContent = state.source ? 'Make clip' : 'Add a video first';
+      q('#qc-auto-caption').disabled = !state.source;
       bar.style.width = '0';
       q('#qc-render-progress').classList.add('hidden');
     }
@@ -785,6 +834,7 @@
   q('#qc-safe-toggle').addEventListener('change', event => q('.qc-safe').classList.toggle('hidden', !event.target.checked));
   q('#qc-add-caption').addEventListener('click', addCaption);
   q('#qc-split').addEventListener('click', splitText);
+  q('#qc-auto-caption').addEventListener('click', autoCaption);
   q('#qc-captions').addEventListener('input', event => {
     const row = event.target.closest('[data-qc-index]');
     const field = event.target.dataset.qcField;
