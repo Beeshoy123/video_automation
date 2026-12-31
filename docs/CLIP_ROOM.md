@@ -11,7 +11,7 @@ Both modes render on this computer. Campaign clips require a caption check and a
 
 ```mermaid
 flowchart LR
-  A[Upload or YouTube link] --> B[Find moments] --> C[Trim] --> D[Frame] --> E[Captions] --> F[Make clip]
+  A[Upload or YouTube link] --> B[Find moments] --> C[Trim] --> D[Frame] --> E[Captions] --> G[Review cuts] --> F[Make clip]
 ```
 
 ### Use it
@@ -38,6 +38,7 @@ Paste a link to one video under **Add video**. The app downloads it to your comp
 | Trim | Start time and length (5 to 60 seconds) |
 | Frame | Fill, Blur background or Fit; left/right focus; zoom |
 | Extras | Top banner, channel tag, progress bar |
+| Cuts | Optional: remove pauses and filler words, one tick box per cut |
 | Captions | Generate local English or Arabic speech captions, paste and spread words, or add lines one by one |
 
 Auto captions use [Whisper.cpp](https://github.com/ggml-org/whisper.cpp) and run locally; no paid API or account is used. Install its `whisper-cli` executable and download the multilingual `ggml-small.bin` model (not an English-only model). The small model uses about 850 MB of memory. Set `WHISPER_MODEL_PATH` to the model file. If `whisper-cli` is not on your PATH, also set `WHISPER_CPP_PATH` to its executable. Restart the app after setting these paths. The executable and model are separate from `npm install`; after downloading them, transcription works offline.
@@ -59,6 +60,8 @@ npm start
 ```
 
 To try it, open **Clip → My channel**, choose a video and a 5–60 second clip, select automatic, English or Arabic, then click **Auto captions**. Automatic mode is passed explicitly to Whisper.cpp so it can detect English or Arabic instead of falling back to English. Captions are split into lines of up to six words; review and edit every generated line and its timing before clicking **Make clip**. In the Pop style, the highlight follows when each word was said (Arabic shows the whole line). If you change the number of words in a line, or move it far from the speech, its words are spread evenly instead. If the clip already has caption lines, the app asks before replacing them. Pasting words, spreading them across the clip and adding lines by hand still work.
+
+**Find pauses and filler words** (under Make clip) lists quiet gaps of 0.6 seconds or more, and sounds such as um and uh. Untick any you want to keep; **Listen** plays that spot. The preview skips the ticked cuts and the exported clip leaves them out. Pauses come from the sound, so music or noise under the speech hides them. Filler words need Auto captions, and Whisper often leaves them out of its text, so some will be missed.
 
 Moments are suggested by loudness, replayed YouTube heatmaps, stable score changes, or saved scene timing, not by what is said. Your moments, captions and style are remembered in this browser only. Only clip video you have the right to use.
 

@@ -164,3 +164,11 @@ body[data-room="clip"] #clip-view[data-view-enter] > * {
   .qc-layouts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .qc-preview-panel .qc-stage { max-width: min(100%, 210px); }
 }
+
+.qc-tighten { display: grid; gap: 8px; }
+.qc-cuts { display: grid; gap: 6px; max-height: 240px; overflow-y: auto; }
+.qc-cuts:empty { display: none; }
+.qc-cut { display: flex; justify-content: space-between; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 10px; font-size: 12px; }
+.qc-grid .qc-cut label { display: flex; gap: 8px; align-items: center; flex: 1; cursor: pointer; }
+.qc-cut input { width: 16px; height: 16px; accent-color: var(--green); }
+.qc-cut small { display: block; color: var(--muted); font-family: var(--font-mono); }

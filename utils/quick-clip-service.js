@@ -11,6 +11,7 @@ const { finding, framing, captions, rendering } = require('./clip-engine');
 const { CAPTION_STYLES } = captions;
 const linkImport = require('./link-import');
 const localTranscription = require('./clip-engine/transcription');
+const tighten = require('./clip-engine/tighten');
 const { findSceneMoments } = require('./clip-engine/scene-finding');
 const { findScoreMoments } = require('./clip-engine/scoreboard-finding');
 
@@ -257,6 +258,26 @@ class QuickClipService {
     return thumbnails;
   }
 
+  // ----- cuts to review -----
+  async findCuts(sourceId, input = {}) {
+    const source = await this.getSource(sourceId);
+    const { start, duration, captions } = this.cleanSettings(source, { start: input.start, duration: input.duration, captions: input.captions });
+    const silences = source.hasAudio
+      ? await tighten.findPauses({
+        sourcePath: path.join(this.folder(sourceId), source.file),
+        start,
+        duration,
+        run: runFFmpeg,
+        ffmpegPath: this.ffmpegPath()
+      })
+      : [];
+    const cuts = [...tighten.pauseCuts(silences, start, duration), ...tighten.fillerCuts(captions, start, duration)]
+      .sort((a, b) => a.start - b.start);
+    // Filler words can only be found where captions carry word timings.
+    const wordsTimed = captions.some(caption => caption.wordStarts && caption.end > start && caption.start < start + duration);
+    return { cuts, wordsTimed, hasAudio: source.hasAudio };
+  }
+
   // ----- rendering -----
   cleanSettings(source, input = {}) {
     const start = Number(input.start);
@@ -272,9 +293,15 @@ class QuickClipService {
         ...(Array.isArray(caption?.wordStarts) && { wordStarts: caption.wordStarts.slice(0, 100).map(Number) })
       }))
       .filter(caption => Number.isFinite(caption.start) && Number.isFinite(caption.end) && caption.end > caption.start && caption.text.trim());
+    const cuts = (Array.isArray(input.cuts) ? input.cuts : []).slice(0, 200)
+      .map(cut => ({ start: Number(cut?.start), end: Number(cut?.end), kind: cut?.kind === 'filler' ? 'filler' : 'pause' }))
+      .filter(cut => Number.isFinite(cut.start) && Number.isFinite(cut.end) && cut.end > cut.start);
+    const removed = framing.mergeCuts(cuts, start, duration).reduce((total, cut) => total + cut.end - cut.start, 0);
+    if (removed && duration - removed < 2) throw invalid('These cuts would remove almost the whole clip. Untick some of them.');
     return {
       start,
       duration,
+      cuts,
       layout: framing.LAYOUTS.includes(input.layout) ? input.layout : 'fill',
       panX: clamp(input.panX, 0, 100, 50),
       zoom: clamp(input.zoom, 1, 2, 1),

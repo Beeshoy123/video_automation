@@ -55,6 +55,7 @@ Example only: 10 clips x 5,000 views x $1.00 / 1,000 = $50, or $45 after the fee
 | 8 | 30-minute timer, views, money | Clips Kitty tracks submissions | Done |
 | 9 | YouTube "most replayed" moments | youtube-heatmap-clipper | Done |
 | 10 | Auto-crop that follows the speaker | Clips Kitty, SupoClip | Try their tools first |
+| 11 | Cut pauses and filler words, with review | Clips Kitty, auto-editor | Done |
 
 ## Other repos compared
 

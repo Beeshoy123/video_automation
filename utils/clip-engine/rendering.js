@@ -40,6 +40,28 @@ function buildFilter(source, settings, { assFile, fontsDir, logoInput = false })
     : `${subtitles}[out]`;
 }
 
+// Cuts the kept parts out of the input and joins them, ahead of the framing filters.
+function joinParts(parts, hasAudio) {
+  const labels = name => parts.map((_part, index) => `[${name}${index}]`).join('');
+  let graph = `[0:v]split=${parts.length}${labels('pv')};`;
+  if (hasAudio) graph += `[0:a]asplit=${parts.length}${labels('pa')};`;
+  parts.forEach(([from, to], index) => {
+    const range = `start=${from.toFixed(3)}:end=${to.toFixed(3)}`;
+    graph += `[pv${index}]trim=${range},setpts=PTS-STARTPTS[v${index}];`;
+    // A very short fade on each side stops the joins from clicking.
+    if (hasAudio) graph += `[pa${index}]atrim=${range},asetpts=PTS-STARTPTS,afade=t=in:d=0.01,afade=t=out:st=${Math.max(0, to - from - 0.01).toFixed(3)}:d=0.01[a${index}];`;
+  });
+  const inputs = parts.map((_part, index) => `[v${index}]${hasAudio ? `[a${index}]` : ''}`).join('');
+  return `${graph}${inputs}concat=n=${parts.length}:v=1:a=${hasAudio ? 1 : 0}[joined]${hasAudio ? '[sound]' : ''};`;
+}
+
+// The clip-relative stretches that stay after the cuts.
+function keptParts(merged, start, duration) {
+  const edges = [0, ...merged.flatMap(cut => [cut.start - start, cut.end - start]), duration];
+  return Array.from({ length: edges.length / 2 }, (_unused, index) => [edges[index * 2], edges[index * 2 + 1]])
+    .filter(([from, to]) => to - from > 0.01);
+}
+
 async function removeLeftovers(folder) {
   const names = await fs.promises.readdir(folder);
   await Promise.all(names.filter(name => /\.(part\.mp4|ass)$/.test(name))
@@ -51,14 +73,23 @@ async function renderClip({ sourceId, source, settings, folder, fontsDir, run, o
   const assFile = file.replace('.mp4', '.ass');
   const partFile = file.replace('.mp4', '.part.mp4');
   await removeLeftovers(folder);
-  await fs.promises.writeFile(path.join(folder, assFile), buildAss({ ...settings, startSeconds: settings.start }));
+  const merged = framing.mergeCuts(settings.cuts, settings.start, settings.duration);
+  const parts = keptParts(merged, settings.start, settings.duration);
+  const length = merged.length ? Number(parts.reduce((total, [from, to]) => total + to - from, 0).toFixed(3)) : settings.duration;
+  const output = merged.length
+    ? { ...settings, duration: length, captions: framing.tightenCaptions(settings.captions, settings.cuts, merged) }
+    : settings;
+  const hasAudio = merged.length > 0 && Boolean(source.hasAudio);
+  await fs.promises.writeFile(path.join(folder, assFile), buildAss({ ...output, startSeconds: settings.start }));
   const fontsPath = path.relative(folder, fontsDir).replaceAll('\\', '/');
+  let filter = buildFilter(source, output, { assFile, fontsDir: fontsPath, logoInput: Boolean(settings.logoPath) });
+  if (merged.length) filter = joinParts(parts, hasAudio) + filter.replace('[0:v]', '[joined]');
   const args = [
     '-y', '-v', 'error', '-nostats', '-progress', 'pipe:1',
     '-ss', String(settings.start), '-t', String(settings.duration), '-i', source.file,
     ...(settings.logoPath ? ['-loop', '1', '-i', settings.logoPath] : []),
-    '-filter_complex', buildFilter(source, settings, { assFile, fontsDir: fontsPath, logoInput: Boolean(settings.logoPath) }),
-    '-map', '[out]', '-map', '0:a:0?', '-map_metadata', '-1', '-t', String(settings.duration),
+    '-filter_complex', filter,
+    '-map', '[out]', '-map', hasAudio ? '[sound]' : '0:a:0?', '-map_metadata', '-1', '-t', String(length),
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
     '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-movflags', '+faststart', partFile
   ];
@@ -67,7 +98,7 @@ async function renderClip({ sourceId, source, settings, folder, fontsDir, run, o
       cwd: folder,
       onData: chunk => {
         const times = [...String(chunk).matchAll(/out_time_us=(\d+)/g)];
-        if (times.length && onProgress) onProgress(Math.min(99, Math.round(Number(times.at(-1)[1]) / 1e4 / settings.duration)));
+        if (times.length && onProgress) onProgress(Math.min(99, Math.round(Number(times.at(-1)[1]) / 1e4 / length)));
       }
     });
     await fs.promises.rename(path.join(folder, partFile), path.join(folder, file));
@@ -77,7 +108,7 @@ async function renderClip({ sourceId, source, settings, folder, fontsDir, run, o
   } finally {
     await fs.promises.rm(path.join(folder, assFile), { force: true });
   }
-  return { sourceId, file, start: settings.start, duration: settings.duration };
+  return { sourceId, file, start: settings.start, duration: length };
 }
 
 async function frameThumbnail({ filePath, time, run }) {
