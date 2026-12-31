@@ -14,7 +14,7 @@ const { registerClipRoutes } = require('../routes/clip-routes');
 const { findStableChanges, scoreChangeSuggestions, findScoreMoments, validateBox } = require('../utils/clip-engine/scoreboard-finding');
 const { findSceneMoments } = require('../utils/clip-engine/scene-finding');
 const { findReplayedMoments } = require('../utils/clip-engine/finding');
-const { parseWhisperOutput, transcribe } = require('../utils/clip-engine/transcription');
+const { parseWhisperOutput, parseSilences, transcribe } = require('../utils/clip-engine/transcription');
 
 const ffmpeg = fs.existsSync(getFFmpegPath()) ? getFFmpegPath() : 'ffmpeg';
 
@@ -343,4 +343,16 @@ test('a clip is only listed once it is finished', { timeout: 60000 }, async t =>
   assert.deepEqual(during, []);
   assert.deepEqual(await quickClips.listClips(source.id), [result.file]);
   assert.ok(!fs.existsSync(leftover), 'files from an interrupted render are cleared');
+});
+
+test('captions wait for speech when Whisper starts a sentence during a pause', () => {
+  const silences = parseSilences('[silencedetect @ 0x1] silence_start: 3\n[silencedetect @ 0x1] silence_end: 6 | silence_duration: 3');
+  assert.deepEqual(silences, [[3, 6]]);
+  const output = { transcription: [{ offsets: { from: 3000, to: 9000 }, text: ' After the pause', tokens: [
+    { text: ' After', offsets: { from: 3000 } }, { text: ' the', offsets: { from: 5000 } }, { text: ' pause', offsets: { from: 7000 } }
+  ] }] };
+  const [line] = parseWhisperOutput(output, 10, 20, silences);
+  assert.equal(line.start, 16);
+  assert.deepEqual(line.wordStarts, [16, 17, 18]);
+  assert.equal(parseWhisperOutput(output, 10, 20)[0].start, 13);
 });
