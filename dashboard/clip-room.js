@@ -15,7 +15,7 @@
 
   const MIN_SECONDS = 5;
   const MAX_SECONDS = 60;
-  const state = { sources: [], source: null, suggestions: [], waveform: [], scoreBox: null, scoreDraft: null, scoreBoxMode: false, scoreStart: null, start: 0, length: 30, layout: 'fill', captions: [], localUrls: new Map(), busy: false, transcribing: false, transcription: 0, drawing: false, analysis: 0 };
+  const state = { sources: [], source: null, suggestions: [], waveform: [], scoreBox: null, scoreDraft: null, scoreBoxMode: false, scoreStart: null, start: 0, length: 30, layout: 'fill', captions: [], cuts: [], cutsFor: null, stopAt: null, localUrls: new Map(), busy: false, transcribing: false, transcription: 0, drawing: false, analysis: 0 };
 
   // ----- remembered work (this browser only) -----
   const STORE = 'clipRoom.v1';
@@ -45,6 +45,8 @@
       start: state.start,
       length: state.length,
       captions: state.captions,
+      cuts: state.cuts,
+      cutsFor: state.cutsFor,
       script: q('#qc-script').value,
       suggestions: state.suggestions,
       waveform: state.waveform,
@@ -87,7 +89,8 @@
       captionStyle: q('#qc-style').value,
       captionSize: Number(q('#qc-size').value),
       captionY: Number(q('#qc-y').value),
-      captions: state.captions.filter(caption => caption.text.trim())
+      captions: state.captions.filter(caption => caption.text.trim()),
+      cuts: state.cuts.filter(cut => cut.on).map(({ start, end, kind }) => ({ start, end, kind }))
     };
   }
 
@@ -115,6 +118,9 @@
     state.scoreBoxMode = false;
     state.scoreStart = null;
     state.captions = [];
+    state.cuts = [];
+    state.cutsFor = null;
+    state.stopAt = null;
     state.start = 0;
     state.length = source ? Math.min(Number(q('#qc-length').value), source.duration, MAX_SECONDS) : 30;
     state.analysis += 1; // drops a "loud moments" reply meant for the previous video
@@ -125,6 +131,8 @@
     q('#qc-script').value = saved?.script || '';
     if (saved) {
       state.captions = Array.isArray(saved.captions) ? saved.captions : [];
+      state.cuts = Array.isArray(saved.cuts) ? saved.cuts : [];
+      state.cutsFor = saved.cutsFor || null;
       state.suggestions = Array.isArray(saved.suggestions)
         ? saved.suggestions.filter(item => item && typeof item.thumbnail === 'string' && item.thumbnail.startsWith('data:image/jpeg;base64,'))
         : [];
@@ -147,7 +155,7 @@
       video.removeAttribute('src');
       video.load();
     }
-    for (const id of ['#qc-analyze', '#qc-delete', '#qc-play', '#qc-render', '#qc-here', '#qc-end-here', '#qc-auto-caption']) q(id).disabled = !source;
+    for (const id of ['#qc-analyze', '#qc-delete', '#qc-play', '#qc-render', '#qc-here', '#qc-end-here', '#qc-auto-caption', '#qc-find-cuts']) q(id).disabled = !source;
     q('#qc-score-mode').disabled = !source;
     q('#qc-score-detect').disabled = !source || !state.scoreBox;
     q('#qc-score-mode').setAttribute('aria-pressed', 'false');
@@ -298,6 +306,73 @@
     q('#qc-duration').value = round1(state.length);
     drawWave();
     updateCaptionWarning();
+    renderCuts();
+  }
+
+  // ----- cuts: pauses and filler words -----
+  // The ticked cuts, as they apply to the chosen moment.
+  const activeCuts = () => clipGeometry.mergeCuts(state.cuts.filter(cut => cut.on), state.start, state.length);
+  const removedSeconds = merged => merged.reduce((total, cut) => total + cut.end - cut.start, 0);
+
+  function renderCuts() {
+    const found = state.cutsFor;
+    const moved = found && (Math.abs(found.start - state.start) > 0.05 || Math.abs(found.length - state.length) > 0.05);
+    const shown = state.cuts.map((cut, index) => ({ cut, index }))
+      .filter(({ cut }) => cut.end > state.start && cut.start < state.start + state.length);
+    q('#qc-cuts').innerHTML = shown.map(({ cut, index }) => {
+      const name = cut.kind === 'filler' ? `“${cut.label}”` : 'Pause';
+      return `<div class="qc-cut"><label><input type="checkbox" data-qc-cut="${index}"${cut.on ? ' checked' : ''}><span>Cut ${escapeHTML(name)} · ${(cut.end - cut.start).toFixed(1)} s<small>at ${fmt(Math.max(0, cut.start - state.start))}</small></span></label><button type="button" class="button ghost small" data-qc-listen="${index}">Listen</button></div>`;
+    }).join('');
+    let note = 'Optional. You check every cut before the clip is made.';
+    if (found) {
+      const removed = removedSeconds(activeCuts());
+      note = shown.length
+        ? `Clip goes from ${state.length.toFixed(1)} s to ${(state.length - removed).toFixed(1)} s. Untick any cut you want to keep.`
+        : 'No pauses or filler words to cut here.';
+      if (moved) note = 'The moment changed. Press the button again to check all of it.';
+      else if (!found.wordsTimed) note += ' Run Auto captions first to also find filler words.';
+    }
+    q('#qc-cuts-note').textContent = note;
+  }
+
+  async function findCuts() {
+    const source = state.source;
+    if (!source) return;
+    const { start, length } = state;
+    const button = q('#qc-find-cuts');
+    button.disabled = true;
+    button.textContent = 'Listening…';
+    try {
+      const result = await api(`${sourceUrl(source.id)}/cuts`, { method: 'POST', body: JSON.stringify({ start, duration: length, captions: settings().captions }) });
+      if (source.id !== state.source?.id) return;
+      state.cuts = result.cuts.map(cut => ({ ...cut, on: true }));
+      state.cutsFor = { start, length, wordsTimed: result.wordsTimed };
+      renderCuts();
+      drawWave();
+      save();
+    } finally {
+      button.disabled = !state.source;
+      button.textContent = 'Find pauses and filler words';
+    }
+  }
+
+  // Plays a moment either side of one cut: joined if it is ticked, as recorded if not.
+  function listen(cut) {
+    seek(Math.max(state.start, cut.start - 1.5));
+    state.stopAt = Math.min(state.start + state.length, cut.end + 1.5);
+    video.play().catch(() => fail(new Error("This browser can't play this file. Rendering still works.")));
+  }
+
+  // While playing, jump over the ticked cuts so the preview sounds like the finished clip.
+  function skipCuts() {
+    if (video.paused || video.seeking) return;
+    if (state.stopAt !== null && video.currentTime >= state.stopAt) {
+      state.stopAt = null;
+      video.pause();
+      return;
+    }
+    const cut = activeCuts().find(item => video.currentTime >= item.start - 0.02 && video.currentTime < item.end - 0.02);
+    if (cut) video.currentTime = cut.end >= state.start + state.length - 0.05 ? state.start : cut.end;
   }
 
   // Captions keep their place in the source video, so a new moment can leave them behind.
@@ -352,6 +427,8 @@
       const bar = Math.max(1, level / peak * (height - 8));
       context.fillRect(index * step, (height - bar) / 2, Math.max(1, step - 1), bar);
     });
+    context.fillStyle = 'rgba(255,59,92,.75)';
+    for (const cut of activeCuts()) context.fillRect(cut.start / total * width, 0, Math.max(2, (cut.end - cut.start) / total * width), height);
     context.fillStyle = '#ffffff';
     context.fillRect(video.currentTime / total * width, 0, 2, height);
   }
@@ -389,7 +466,7 @@
   }
 
   function drawCaption(options, time) {
-    const caption = options.captions.find(item => time >= item.start && time < item.end);
+    const caption = clipGeometry.dropCutFillers(options.captions, options.cuts).find(item => time >= item.start && time < item.end);
     if (!caption) return;
     const size = options.captionSize / 2;
     const text = caption.text.trim().toUpperCase();
@@ -518,6 +595,9 @@
     paint.textBaseline = 'middle';
     drawPicture(options);
     const time = video.currentTime;
+    const merged = activeCuts();
+    const played = clipGeometry.keptTime(time, merged) - state.start;
+    const total = state.length - removedSeconds(merged);
     drawCaption(options, time);
     if (options.banner) drawBanner(options.banner);
     if (options.watermark) {
@@ -529,10 +609,10 @@
       paint.fillStyle = 'rgba(255,255,255,.22)';
       paint.fillRect(0, 952, canvas.width, 8);
       paint.fillStyle = '#ff3b5c';
-      paint.fillRect(0, 952, canvas.width * clamp((time - state.start) / state.length, 0, 1), 8);
+      paint.fillRect(0, 952, canvas.width * clamp(played / total, 0, 1), 8);
     }
     drawScoreBox();
-    q('#qc-time').textContent = `${fmt(time - state.start)} / ${fmt(state.length)}`;
+    q('#qc-time').textContent = `${fmt(played)} / ${fmt(total)}`;
   }
 
   function loop() {
@@ -542,6 +622,7 @@
       return;
     }
     if (!video.paused && (video.currentTime >= state.start + state.length || video.currentTime < state.start - 0.5)) video.currentTime = state.start;
+    skipCuts();
     drawFrame();
     drawWave();
     requestAnimationFrame(loop);
@@ -818,6 +899,7 @@
   q('#qc-here').addEventListener('click', () => setTrim(video.currentTime, state.length));
   q('#qc-end-here').addEventListener('click', () => setTrim(state.start, video.currentTime - state.start));
   q('#qc-play').addEventListener('click', () => {
+    state.stopAt = null;
     if (!video.paused) return video.pause();
     if (video.currentTime < state.start || video.currentTime >= state.start + state.length - 0.1) seek(state.start);
     return video.play().catch(() => fail(new Error("This browser can't play this file. Rendering still works.")));
@@ -857,6 +939,18 @@
     renderCaptions();
   });
   q('#qc-render').addEventListener('click', renderClip);
+  q('#qc-find-cuts').addEventListener('click', () => findCuts().catch(fail));
+  q('#qc-cuts').addEventListener('change', event => {
+    const cut = state.cuts[Number(event.target.dataset.qcCut)];
+    if (!cut) return;
+    cut.on = event.target.checked;
+    renderCuts();
+    drawWave();
+  });
+  q('#qc-cuts').addEventListener('click', event => {
+    const button = event.target.closest('[data-qc-listen]');
+    if (button) listen(state.cuts[Number(button.dataset.qcListen)]);
+  });
   // These run after the handlers above, so what gets saved is the new state.
   for (const eventName of ['input', 'change', 'click']) root.addEventListener(eventName, save);
   window.addEventListener('pagehide', save);

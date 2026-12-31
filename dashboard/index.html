@@ -364,6 +364,11 @@
             </article>
             <article class="panel qc-step-panel qc-export-panel">
               <h3><b>5</b> Make clip</h3>
+              <div class="qc-tighten">
+                <button id="qc-find-cuts" type="button" class="button secondary small" disabled>Find pauses and filler words</button>
+                <p id="qc-cuts-note" class="meta-line" aria-live="polite">Optional. You check every cut before the clip is made.</p>
+                <div id="qc-cuts" class="qc-cuts"></div>
+              </div>
               <button id="qc-render" type="button" class="button primary">Add a video first</button>
               <div id="qc-render-progress" class="qc-progress hidden"><i id="qc-render-bar"></i></div>
               <div id="qc-clips" class="qc-list"></div>

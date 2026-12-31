@@ -15,6 +15,9 @@ const { findStableChanges, scoreChangeSuggestions, findScoreMoments, validateBox
 const { findSceneMoments } = require('../utils/clip-engine/scene-finding');
 const { findReplayedMoments } = require('../utils/clip-engine/finding');
 const { parseWhisperOutput, parseSilences, transcribe } = require('../utils/clip-engine/transcription');
+const { mergeCuts, tightenCaptions } = require('../utils/clip-engine/framing');
+const { pauseCuts, fillerCuts } = require('../utils/clip-engine/tighten');
+const { runFFmpeg } = require('../utils/ffmpeg');
 
 const ffmpeg = fs.existsSync(getFFmpegPath()) ? getFFmpegPath() : 'ffmpeg';
 
@@ -355,4 +358,52 @@ test('captions wait for speech when Whisper starts a sentence during a pause', (
   assert.equal(line.start, 16);
   assert.deepEqual(line.wordStarts, [16, 17, 18]);
   assert.equal(parseWhisperOutput(output, 10, 20)[0].start, 13);
+});
+
+test('cuts merge onto the frame grid, and captions move with them without the cut "um"', () => {
+  const merged = mergeCuts([{ start: 14, end: 15 }, { start: 11, end: 12 }, { start: 12.05, end: 13 }, { start: 90, end: 91 }], 10, 10);
+  assert.deepEqual(merged, [{ start: 11, end: 13 }, { start: 14, end: 15 }]);
+  const captions = [{ start: 10, end: 17, text: 'so um we go', wordStarts: [10, 13.2, 15.5, 16] }];
+  const cuts = [{ start: 13.2, end: 14, kind: 'filler' }];
+  const [line] = tightenCaptions(captions, cuts, mergeCuts(cuts, 10, 10));
+  assert.equal(line.text, 'so we go');
+  assert.equal(line.wordStarts.length, 3);
+  assert.ok(Math.abs(line.end - 16.2) < 0.01);
+  assert.equal(tightenCaptions(captions, [{ start: 13.2, end: 14, kind: 'pause' }], [])[0].text, 'so um we go', 'a pause never removes words');
+});
+
+test('cuts are proposed for long pauses and timed filler sounds only', () => {
+  assert.deepEqual(pauseCuts([[0, 1], [3, 3.5], [5, 7], [9, 10]], 20, 10).map(cut => [cut.start, cut.end]), [[20, 20.85], [25.15, 26.85], [29.15, 30]]);
+  const words = { start: 21, end: 25, text: 'Um, I like it أممم', wordStarts: [21, 21.6, 22, 22.4, 23] };
+  assert.deepEqual(fillerCuts([words], 20, 10).map(cut => [cut.label, cut.start, cut.end]), [['Um', 21, 21.6], ['أممم', 23, 24.2]]);
+  assert.deepEqual(fillerCuts([{ start: 21, end: 25, text: 'um hello' }], 20, 10), [], 'no timings, no guessing');
+});
+
+test('a clip with pauses is cut and exported shorter, with picture and sound together', { timeout: 120000 }, async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'quick-clip-cuts-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const input = path.join(root, 'in.mp4');
+  // Sound for 0-3 s and 6-9 s; silent for 3-6 s and 9-12 s.
+  execFileSync(ffmpeg, ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=440',
+    '-af', "volume='if(between(t,0,3)+between(t,6,9),1,0)':eval=frame", '-t', '12', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', input]);
+  const quickClips = new QuickClipService(root);
+  const source = await quickClips.saveUpload(Readable.from(fs.readFileSync(input)), 'talk.mp4');
+  const { cuts } = await quickClips.findCuts(source.id, { start: 0, duration: 12 });
+  assert.equal(cuts.length, 2);
+  assert.ok(Math.abs(cuts[0].start - 3.15) < 0.1 && Math.abs(cuts[0].end - 5.85) < 0.1);
+  assert.ok(Math.abs(cuts[1].start - 9.15) < 0.1 && Math.abs(cuts[1].end - 12) < 0.1, 'silence at the end is found');
+
+  for (const layout of ['fill', 'blur']) {
+    const result = await quickClips.render(source.id, { start: 0, duration: 12, layout, progressBar: true, cuts });
+    assert.ok(Math.abs(result.duration - 6.45) < 0.15);
+    const file = quickClips.clipPath(source.id, result.file);
+    const media = await quickClips.probe(file);
+    assert.ok(Math.abs(media.duration - result.duration) < 0.15, `expected ${result.duration}, got ${media.duration}`);
+    assert.equal(media.audio, true);
+    const left = await quickClips.findCuts(source.id, { start: 0, duration: 6 });
+    assert.ok(left.cuts.length, 'the source is left as it was');
+    const { stderr } = await runFFmpeg(['-hide_banner', '-nostats', '-i', file, '-af', 'silencedetect=noise=-35dB:d=0.6', '-f', 'null', '-'], { ffmpegPath: ffmpeg });
+    assert.ok(!/silence_start/.test(stderr), 'no long pause is left in the exported sound');
+  }
+  await assert.rejects(quickClips.render(source.id, { start: 0, duration: 12, cuts: [{ start: 0, end: 11.5 }] }), /almost the whole clip/);
 });
