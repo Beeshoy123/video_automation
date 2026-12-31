@@ -58,7 +58,7 @@ export WHISPER_MODEL_PATH="$HOME/whisper.cpp/models/ggml-small.bin"
 npm start
 ```
 
-To try it, open **Clip → My channel**, choose a video and a 5–60 second clip, select automatic, English or Arabic, then click **Auto captions**. Automatic mode is passed explicitly to Whisper.cpp so it can detect English or Arabic instead of falling back to English. Captions are split into lines of up to six words; review and edit every generated line and its timing before clicking **Make clip**. If the clip already has caption lines, the app asks before replacing them. Pasting words, spreading them across the clip and adding lines by hand still work.
+To try it, open **Clip → My channel**, choose a video and a 5–60 second clip, select automatic, English or Arabic, then click **Auto captions**. Automatic mode is passed explicitly to Whisper.cpp so it can detect English or Arabic instead of falling back to English. Captions are split into lines of up to six words; review and edit every generated line and its timing before clicking **Make clip**. In the Pop style, the highlight follows when each word was said (Arabic shows the whole line). If you change the number of words in a line, or move it far from the speech, its words are spread evenly instead. If the clip already has caption lines, the app asks before replacing them. Pasting words, spreading them across the clip and adding lines by hand still work.
 
 Moments are suggested by loudness, replayed YouTube heatmaps, stable score changes, or saved scene timing, not by what is said. Your moments, captions and style are remembered in this browser only. Only clip video you have the right to use.
 

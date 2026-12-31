@@ -327,7 +327,8 @@
     state.captions = state.captions.map(caption => ({
       ...caption,
       start: state.start + (caption.start - first) * scale,
-      end: state.start + (caption.end - first) * scale
+      end: state.start + (caption.end - first) * scale,
+      ...(caption.wordStarts && { wordStarts: caption.wordStarts.map(time => state.start + (time - first) * scale) })
     }));
     renderCaptions();
   }
@@ -401,7 +402,9 @@
     const top = canvas.height * options.captionY / 100 - (lines.length - 1) * lineHeight / 2 + capDrop;
     const words = text.split(/\s+/);
     const rightToLeft = clipGeometry.RIGHT_TO_LEFT.test(text);
-    const active = Math.floor((time - caption.start) / (caption.end - caption.start) * words.length);
+    const bounds = clipGeometry.wordBounds(caption, words.length);
+    let active = 0;
+    while (active < words.length - 1 && time >= bounds[active + 1]) active += 1;
     let wordIndex = 0;
     paint.lineJoin = 'round';
     lines.forEach((line, row) => {
@@ -599,7 +602,12 @@
       const captions = result.captions
         .filter(caption => caption && Number.isFinite(caption.start) && Number.isFinite(caption.end) &&
           caption.end > caption.start && typeof caption.text === 'string' && caption.text.trim())
-        .map(caption => ({ start: caption.start, end: caption.end, text: caption.text.trim() }));
+        .map(caption => ({
+          start: caption.start,
+          end: caption.end,
+          text: caption.text.trim(),
+          ...(Array.isArray(caption.wordStarts) && { wordStarts: caption.wordStarts })
+        }));
       if (!captions.length) return showToast('No speech was found in this clip.');
       const existing = state.captions.filter(caption => caption.text.trim() && caption.start < end && caption.end > start);
       if (existing.length && !confirm(`Replace ${existing.length} caption line(s) in this clip with auto captions?`)) return;

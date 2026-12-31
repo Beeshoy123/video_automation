@@ -1,4 +1,4 @@
-const { FONTS, RIGHT_TO_LEFT, fontFor } = require('./framing');
+const { FONTS, RIGHT_TO_LEFT, fontFor, wordBounds } = require('./framing');
 
 const FONT = FONTS.latin.name;
 const FONT_BOX = FONTS.latin.box;
@@ -51,7 +51,13 @@ function captionsForClip(captions, startSeconds, duration) {
       start: Math.max(0, caption.start - startSeconds),
       end: Math.min(duration, caption.end - startSeconds),
       text: assText(caption.text).toUpperCase(),
-      y: caption.y !== undefined && caption.y !== null && Number.isFinite(Number(caption.y)) ? Number(caption.y) : null
+      y: caption.y !== undefined && caption.y !== null && Number.isFinite(Number(caption.y)) ? Number(caption.y) : null,
+      // Kept uncut, so a line trimmed by the clip edge still highlights the word being said.
+      spoken: {
+        start: caption.start - startSeconds,
+        end: caption.end - startSeconds,
+        wordStarts: Array.isArray(caption.wordStarts) ? caption.wordStarts.map(time => time - startSeconds) : undefined
+      }
     }))
     .filter(caption => caption.text && caption.end - caption.start > 0.05)
     .sort((a, b) => a.start - b.start);
@@ -69,10 +75,11 @@ function buildAss({ captions = [], startSeconds = 0, duration, captionStyle = 'p
       add(caption.start, caption.end, 'Caption', position + fontTag(caption.text, captionSize) + caption.text);
       continue;
     }
-    const step = (caption.end - caption.start) / words.length;
+    const bounds = wordBounds(caption.spoken, words.length, caption.start, caption.end);
     words.forEach((_word, active) => {
+      if (bounds[active + 1] - bounds[active] < 0.005) return; // said outside the clip
       const line = words.map((word, index) => (index === active ? `{\\c&H15CCFA&}${word}{\\c&HFFFFFF&}` : word)).join(' ');
-      add(caption.start + active * step, caption.start + (active + 1) * step, 'Caption', position + line);
+      add(bounds[active], bounds[active + 1], 'Caption', position + line);
     });
   }
   const title = assText(banner).toUpperCase();

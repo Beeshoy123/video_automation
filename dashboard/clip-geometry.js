@@ -41,7 +41,17 @@
     };
   }
 
-  const api = { OUTPUT_WIDTH, OUTPUT_HEIGHT, LAYOUTS, FONTS, RIGHT_TO_LEFT, fontFor, frame };
+  // The edges between a caption's words. Speech timings (wordStarts) are used while the line still has
+  // as many words and they still fit inside it; otherwise the words share the time evenly.
+  // from/to is the part of the caption that is on screen.
+  function wordBounds({ start, end, wordStarts }, count, from = start, to = end) {
+    const timed = Array.isArray(wordStarts) && wordStarts.length === count &&
+      wordStarts.every((time, index) => Number.isFinite(time) && time < end && (index === 0 || (time > start && time > wordStarts[index - 1])));
+    if (!timed) return Array.from({ length: count + 1 }, (_unused, index) => from + (to - from) * index / count);
+    return [from, ...wordStarts.slice(1).map(time => Math.min(to, Math.max(from, time))), to];
+  }
+
+  const api = { OUTPUT_WIDTH, OUTPUT_HEIGHT, LAYOUTS, FONTS, RIGHT_TO_LEFT, fontFor, frame, wordBounds };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else target.clipGeometry = api;
 })(typeof window !== 'undefined' ? window : this);

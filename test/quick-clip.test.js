@@ -14,7 +14,7 @@ const { registerClipRoutes } = require('../routes/clip-routes');
 const { findStableChanges, scoreChangeSuggestions, findScoreMoments, validateBox } = require('../utils/clip-engine/scoreboard-finding');
 const { findSceneMoments } = require('../utils/clip-engine/scene-finding');
 const { findReplayedMoments } = require('../utils/clip-engine/finding');
-const { parseWhisperOutput, transcribe } = require('../utils/clip-engine/transcription');
+const { parseWhisperOutput, parseSilences, transcribe } = require('../utils/clip-engine/transcription');
 
 const ffmpeg = fs.existsSync(getFFmpegPath()) ? getFFmpegPath() : 'ffmpeg';
 
@@ -98,6 +98,29 @@ test('Whisper speech timestamps become editable clip-time captions', () => {
     { start: 14.35, end: 14.6, text: 'five six' }
   ]);
   assert.deepEqual(parseWhisperOutput({ transcription: [] }, 0, 5), []);
+});
+
+test('word highlights follow the speech timings from Whisper', () => {
+  const token = (text, from) => ({ text, offsets: { from, to: from + 100 } });
+  const [caption] = parseWhisperOutput({ transcription: [{
+    offsets: { from: 0, to: 4000 },
+    text: ' Hello, big world.',
+    tokens: [token('[_BEG_]', 0), token(' Hel', 500), token('lo', 700), token(',', 900), token(' big', 2500), token(' world', 3000), token('.', 3400), token('[_TT_200]', 4000)]
+  }] }, 10, 5);
+  assert.deepEqual(caption, { start: 10.5, end: 14, text: 'Hello, big world.', wordStarts: [10.5, 12.5, 13] });
+
+  const highlightTimes = (captions, startSeconds = 10) => buildAss({ captions, startSeconds, duration: 5 })
+    .split('\n').filter(line => line.startsWith('Dialogue')).map(line => line.split(',')[1]);
+  assert.deepEqual(highlightTimes([caption]), ['0:00:00.50', '0:00:02.50', '0:00:03.00']);
+  // The clip starts after the first word: that word is left out, the others stay on time.
+  assert.deepEqual(highlightTimes([caption], 13), ['0:00:00.00']);
+  // A different number of words no longer matches the speech, so the line is shared evenly.
+  assert.deepEqual(highlightTimes([{ ...caption, text: 'Hello world' }]), ['0:00:00.50', '0:00:02.25']);
+
+  // Tokens that don't match the words keep the old, untimed captions.
+  assert.deepEqual(parseWhisperOutput({ transcription: [
+    { offsets: { from: 0, to: 1000 }, text: 'two words', tokens: [token(' twowords', 100)] }
+  ] }, 0, 5), [{ start: 0, end: 1, text: 'two words' }]);
 });
 
 test('local transcription explains when the multilingual model is not installed', async () => {
@@ -320,4 +343,16 @@ test('a clip is only listed once it is finished', { timeout: 60000 }, async t =>
   assert.deepEqual(during, []);
   assert.deepEqual(await quickClips.listClips(source.id), [result.file]);
   assert.ok(!fs.existsSync(leftover), 'files from an interrupted render are cleared');
+});
+
+test('captions wait for speech when Whisper starts a sentence during a pause', () => {
+  const silences = parseSilences('[silencedetect @ 0x1] silence_start: 3\n[silencedetect @ 0x1] silence_end: 6 | silence_duration: 3');
+  assert.deepEqual(silences, [[3, 6]]);
+  const output = { transcription: [{ offsets: { from: 3000, to: 9000 }, text: ' After the pause', tokens: [
+    { text: ' After', offsets: { from: 3000 } }, { text: ' the', offsets: { from: 5000 } }, { text: ' pause', offsets: { from: 7000 } }
+  ] }] };
+  const [line] = parseWhisperOutput(output, 10, 20, silences);
+  assert.equal(line.start, 16);
+  assert.deepEqual(line.wordStarts, [16, 17, 18]);
+  assert.equal(parseWhisperOutput(output, 10, 20)[0].start, 13);
 });
