@@ -90,3 +90,5 @@ data/videos/
 data/thumbnails/
 # Clipping room uploads and renders
 data/clips/
+data/campaigns/*/
+!data/campaigns/campaigns.json

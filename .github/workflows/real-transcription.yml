@@ -1,0 +1,52 @@
+name: Real local transcription
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  real-transcription:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install FFmpeg, Whisper.cpp build tools and speech samples
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends build-essential cmake ffmpeg git ca-certificates
+
+      - name: Build Whisper.cpp
+        run: |
+          git clone --depth 1 --branch v1.7.6 --recurse-submodules https://github.com/ggml-org/whisper.cpp.git "$RUNNER_TEMP/whisper.cpp"
+          cmake -S "$RUNNER_TEMP/whisper.cpp" -B "$RUNNER_TEMP/whisper.cpp/build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/whisper.cpp/build" --config Release -j2
+          echo "WHISPER_CPP_PATH=$RUNNER_TEMP/whisper.cpp/build/bin/whisper-cli" >> "$GITHUB_ENV"
+
+      - name: Download multilingual small model
+        run: |
+          cd "$RUNNER_TEMP/whisper.cpp"
+          bash models/download-ggml-model.sh small
+          echo "WHISPER_MODEL_PATH=$RUNNER_TEMP/whisper.cpp/models/ggml-small.bin" >> "$GITHUB_ENV"
+
+      - name: Install project dependencies
+        run: npm ci
+
+      # Real people speaking. Robot voices are not used: Whisper turns eSpeak's Arabic into noise.
+      # English: whisper.cpp's own JFK sample. Arabic: a recording from Google's FLEURS set (CC BY 4.0).
+      - name: Get real Arabic speech sample
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sS --fail --retry 3 "https://datasets-server.huggingface.co/first-rows?dataset=google%2Ffleurs&config=ar_eg&split=validation" -o rows.json
+          jq -r '.rows[2].row.raw_transcription' rows.json > arabic.txt
+          curl -sS --fail --retry 3 -L "$(jq -r '.rows[2].row.audio[0].src' rows.json)" -o arabic.wav
+
+      - name: Run real local transcription
+        run: node scripts/real-transcription-smoke.js "$RUNNER_TEMP/whisper.cpp/samples/jfk.wav" "$RUNNER_TEMP/arabic.wav" "$RUNNER_TEMP/arabic.txt"

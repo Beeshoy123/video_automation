@@ -43,6 +43,8 @@ Paste a link to one video under **Add video**. The app downloads it to your comp
 
 Auto captions use [Whisper.cpp](https://github.com/ggml-org/whisper.cpp) and run locally; no paid API or account is used. Install its `whisper-cli` executable and download the multilingual `ggml-small.bin` model (not an English-only model). The small model uses about 850 MB of memory. Set `WHISPER_MODEL_PATH` to the model file. If `whisper-cli` is not on your PATH, also set `WHISPER_CPP_PATH` to its executable. Restart the app after setting these paths. The executable and model are separate from `npm install`; after downloading them, transcription works offline.
 
+Pull requests run the same transcription code against recordings of real people speaking English and Arabic; the plain-text transcripts appear in the GitHub Actions run summary.
+
 On Windows, for example, set the paths in PowerShell before starting the app:
 
 ```powershell
@@ -77,7 +79,7 @@ Moments are suggested by loudness, replayed YouTube heatmaps, stable score chang
 
 In **Campaign** mode, add a tracker entry for each clip before posting. Check that it uses campaign-approved footage and that `#ad` appears in both the video banner and the post caption. After posting, save the post link, minutes spent, views and approval state. Click **Posted now — start timer** to start its 30-minute submission countdown; the timer cannot be restarted for that clip.
 
-Rate, fee and minimum pay are editable per campaign. Defaults are $1 per 1,000 views, a 10% fee and a $3 minimum. Estimated pay is zero until the view-based amount reaches the minimum; otherwise the fee is deducted. Tracker data is stored locally in `data/campaigns/<campaign-id>/clip-tracker.json`.
+Rate, fee, minimum pay and maximum pay per clip are editable per campaign. Defaults are $1 per 1,000 views, a 10% fee, a $3 minimum and a $500 maximum. Estimated pay is zero until the view-based amount reaches the minimum; otherwise the fee is deducted and the maximum is applied. Tracker data is stored locally in `data/campaigns/<campaign-id>/clip-tracker.json`.
 
 Campaign source videos, logos, rights confirmations, and export files stay in the local `data/` folder. Do not share or publish an export until you have reviewed its caption, rights, and compliance details.
 

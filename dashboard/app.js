@@ -360,7 +360,7 @@ function renderCampaignTrackerClip(clip) {
       <fieldset class="campaign-checklist"><legend>Campaign checklist</legend>${checklist.map(([name, text]) => `<label><input name="${name}" type="checkbox" ${clip.checklist?.[name] ? 'checked' : ''}><span>${text}</span></label>`).join('')}</fieldset>
       <div class="campaign-tracker-clip-actions"><button type="submit" class="button secondary small">Save clip details</button>${clip.postedAt ? '<span class="campaign-tracker-meta">30-minute timer already started</span>' : `<button type="button" class="button primary small" data-campaign-post-now="${escapeHTML(clip.id)}">Posted now — start timer</button>`}</div>
     </form>
-    <small class="campaign-tracker-pay-note">${clip.eligibleForMinimum ? `Estimated after ${Number(feePercent)}% fee` : 'Below the minimum pay threshold'}</small>
+    <small class="campaign-tracker-pay-note">${clip.capped ? `Capped at $${Number(ui.campaignTracker.tracker?.settings.maximumPay).toFixed(2)} after fee` : clip.eligibleForMinimum ? `Estimated after ${Number(feePercent)}% fee` : 'Below the minimum pay threshold'}</small>
   </article>`;
 }
 
@@ -2332,7 +2332,8 @@ $('#campaign-tracker-settings-form')?.addEventListener('submit', async event => 
       body: JSON.stringify({
         ratePerThousand: Number(form.elements.ratePerThousand.value),
         feePercent: Number(form.elements.feePercent.value),
-        minimumPay: Number(form.elements.minimumPay.value)
+        minimumPay: Number(form.elements.minimumPay.value),
+        maximumPay: Number(form.elements.maximumPay.value)
       })
     });
     setCampaignTracker(campaign.id, response.tracker);
