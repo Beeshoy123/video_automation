@@ -92,8 +92,10 @@ Whole video -> Whisper -> ~90 s overlapping pieces -> AI ranks -> snap to words 
 
 | | Ours | [OpenShorts](https://github.com/mutonby/openshorts) | [Clips Kitty](https://github.com/ColinGPT9/clips-studio) | [SupoClip](https://github.com/FujiwaraChoki/supoclip) |
 |---|---|---|---|---|
-| Picks moments from speech | No | Yes | Yes | Try it |
-| Crop follows the subject | No (manual) | Yes | Yes | Try it |
+| Auto captions | Yes (local Whisper.cpp) | Yes | Yes | Yes |
+| Arabic | Yes (local Whisper.cpp) | Not checked | Arabic style | Right-to-left support |
+| Picks moments from speech | No | Yes | Yes | Yes |
+| Crop follows the subject | No (manual) | Yes | Yes | Yes |
 | Football goals | Score changes | Not checked | Yes | Not checked |
 | Setup | Light | Docker | Windows 10/11, 16 GB RAM, graphics card optional | Docker |
 | License | MIT | MIT (`cloud/` folder excluded) | Apache-2.0 (some bundled parts differ) | Noncommercial, with a solo-creator exception |
