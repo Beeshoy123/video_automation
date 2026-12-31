@@ -21,7 +21,7 @@ jobs:
       - name: Install FFmpeg, Whisper.cpp build tools and speech samples
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends build-essential cmake ffmpeg espeak-ng git ca-certificates
+          sudo apt-get install --yes --no-install-recommends build-essential cmake ffmpeg git ca-certificates
 
       - name: Build Whisper.cpp
         run: |
@@ -39,10 +39,14 @@ jobs:
       - name: Install project dependencies
         run: npm ci
 
-      - name: Generate English and Arabic computer speech
+      # Real people speaking. Robot voices are not used: Whisper turns eSpeak's Arabic into noise.
+      # English: whisper.cpp's own JFK sample. Arabic: a recording from Google's FLEURS set (CC BY 4.0).
+      - name: Get real Arabic speech sample
         run: |
-          espeak-ng -v en-us -s 135 -w "$RUNNER_TEMP/english.wav" "Hello. This is an English speech transcription test."
-          espeak-ng -v ar -s 125 -w "$RUNNER_TEMP/arabic.wav" "مرحبا. هذا اختبار صوتي باللغة العربية."
+          cd "$RUNNER_TEMP"
+          curl -sS --fail --retry 3 "https://datasets-server.huggingface.co/first-rows?dataset=google%2Ffleurs&config=ar_eg&split=validation" -o rows.json
+          jq -r '.rows[2].row.raw_transcription' rows.json > arabic.txt
+          curl -sS --fail --retry 3 -L "$(jq -r '.rows[2].row.audio[0].src' rows.json)" -o arabic.wav
 
       - name: Run real local transcription
-        run: node scripts/real-transcription-smoke.js "$RUNNER_TEMP/english.wav" "$RUNNER_TEMP/arabic.wav"
+        run: node scripts/real-transcription-smoke.js "$RUNNER_TEMP/whisper.cpp/samples/jfk.wav" "$RUNNER_TEMP/arabic.wav" "$RUNNER_TEMP/arabic.txt"

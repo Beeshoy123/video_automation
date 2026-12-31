@@ -42,7 +42,7 @@ Paste a link to one video under **Add video**. The app downloads it to your comp
 
 Auto captions use [Whisper.cpp](https://github.com/ggml-org/whisper.cpp) and run locally; no paid API or account is used. Install its `whisper-cli` executable and download the multilingual `ggml-small.bin` model (not an English-only model). The small model uses about 850 MB of memory. Set `WHISPER_MODEL_PATH` to the model file. If `whisper-cli` is not on your PATH, also set `WHISPER_CPP_PATH` to its executable. Restart the app after setting these paths. The executable and model are separate from `npm install`; after downloading them, transcription works offline.
 
-Pull requests run the same transcription code against computer-generated English and Arabic speech; the plain-text transcripts appear in the GitHub Actions run summary.
+Pull requests run the same transcription code against recordings of real people speaking English and Arabic; the plain-text transcripts appear in the GitHub Actions run summary.
 
 On Windows, for example, set the paths in PowerShell before starting the app:
 
