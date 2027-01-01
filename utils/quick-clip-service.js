@@ -76,6 +76,29 @@ class QuickClipService {
     }
   }
 
+  async registerReference(filePath, filename, reference = {}) {
+    const name = path.basename(String(filename || '').replaceAll('\\', '/')).slice(0, 180);
+    const extension = path.extname(name).toLowerCase();
+    if (!EXTENSIONS.includes(extension) && extension !== '.mxf') throw invalid('Use an MP4, MOV, M4V, MXF or WebM video');
+    const resolved = path.resolve(filePath);
+    const { id, folder } = await this.newFolder();
+    try {
+      const file = `source${extension}`;
+      const target = path.join(folder, file);
+      const stats = await fs.promises.stat(resolved);
+      await fs.promises.symlink(resolved, target);
+      const source = await this.register(id, name, file, stats.size);
+      if (reference.campaignId && reference.assetId) {
+        Object.assign(source, { campaignId: String(reference.campaignId), campaignAssetId: String(reference.assetId) });
+        await fs.promises.writeFile(path.join(folder, 'source.json'), JSON.stringify(source, null, 2));
+      }
+      return source;
+    } catch (error) {
+      await fs.promises.rm(folder, { recursive: true, force: true });
+      throw error;
+    }
+  }
+
   async importLink(link, { onProgress } = {}) {
     const url = linkImport.youtubeUrl(link);
     const { id, folder } = await this.newFolder();
@@ -228,6 +251,41 @@ class QuickClipService {
       suggestions: withThumbnails,
       method: 'scoreboard',
       note: suggestions.length ? null : 'No stable score changes were found in that box.'
+    };
+  }
+
+  async analyzeCameraCuts(sourceId, { clipSeconds = 30, maxClips = 5 } = {}) {
+    const source = await this.getSource(sourceId);
+    const duration = Number(clipSeconds);
+    if (!Number.isFinite(duration) || duration < MIN_SECONDS || duration > MAX_SECONDS) {
+      throw invalid(`Choose a clip length from ${MIN_SECONDS} to ${MAX_SECONDS} seconds`);
+    }
+    if (source.duration < duration) throw invalid('The video is shorter than the selected clip length');
+    const filePath = path.join(this.folder(sourceId), source.file);
+    const { stderr } = await this.run([
+      '-hide_banner', '-nostats', '-i', filePath,
+      '-an', '-filter:v', "select='gt(scene,0.35)',showinfo", '-f', 'null', '-'
+    ]);
+    const cuts = [...String(stderr || '').matchAll(/pts_time:([0-9.]+)/g)]
+      .map(match => Number(match[1]))
+      .filter(time => Number.isFinite(time) && time >= 0 && time <= source.duration);
+    const limit = clamp(maxClips, 1, 10, 5);
+    const suggestions = [];
+    for (const time of cuts) {
+      const start = Math.round(clamp(time - duration / 2, 0, source.duration - duration) * 100) / 100;
+      if (suggestions.some(item => Math.abs(item.start - start) < duration)) continue;
+      suggestions.push({
+        start,
+        duration,
+        reason: `Camera cut near ${time.toFixed(1)} seconds.`,
+        score: 100
+      });
+      if (suggestions.length >= limit) break;
+    }
+    return {
+      suggestions: await this.addThumbnails(source, suggestions, filePath),
+      method: 'camera-cuts',
+      note: suggestions.length ? null : 'No camera cuts were detected.'
     };
   }
 
@@ -384,6 +442,7 @@ class QuickClipService {
 
   async render(sourceId, input, { onProgress } = {}) {
     const source = await this.getSource(sourceId);
+    if (source.campaignId || source.campaignAssetId) throw invalid('Campaign footage must render through campaign compliance checks', 403);
     const settings = this.cleanSettings(source, input);
     const folder = this.folder(sourceId);
     return rendering.renderClip({

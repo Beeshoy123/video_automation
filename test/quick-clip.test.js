@@ -160,6 +160,33 @@ test('Quick Clip chooses saved scenes before replayed moments and replayed momen
   assert.equal(scenes.suggestions[0].reason, 'Saved scene');
 });
 
+test('camera-cut finder returns non-overlapping moments through the shared clip service', async () => {
+  const quickClips = new QuickClipService(os.tmpdir());
+  const sourceId = `src_${'1'.repeat(32)}`;
+  quickClips.getSource = async () => ({ id: sourceId, file: 'source.mp4', duration: 90 });
+  quickClips.run = async () => ({ stderr: 'pts_time:20.0\\npts_time:42.5\\npts_time:44.0' });
+  quickClips.addThumbnails = async (_source, suggestions) => suggestions;
+  const result = await quickClips.analyzeCameraCuts(sourceId, { clipSeconds: 20, maxClips: 5 });
+  assert.equal(result.method, 'camera-cuts');
+  assert.deepEqual(result.suggestions.map(item => item.start), [10, 32.5]);
+  assert.match(result.suggestions[0].reason, /Camera cut/);
+});
+
+test('campaign editor references are linked and cannot use the free render route', async t => {
+  const root = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'campaign-editor-source-'));
+  t.after(() => fs.promises.rm(root, { recursive: true, force: true }));
+  const approvedVideo = path.join(root, 'approved.mp4');
+  await fs.promises.writeFile(approvedVideo, 'approved source');
+  const quickClips = new QuickClipService(root);
+  quickClips.probe = async () => ({ duration: 20, video: true, audio: true, width: 640, height: 360 });
+  const source = await quickClips.registerReference(approvedVideo, 'approved.mp4', {
+    campaignId: 'launch', assetId: 'campaign_source_1'
+  });
+  assert.equal(source.campaignAssetId, 'campaign_source_1');
+  assert.equal((await fs.promises.lstat(await quickClips.sourcePath(source.id))).isSymbolicLink(), true);
+  await assert.rejects(quickClips.render(source.id, { start: 0, duration: 10 }), /campaign compliance checks/);
+});
+
 test('Whisper speech timestamps become editable clip-time captions', () => {
   assert.deepEqual(parseWhisperOutput(JSON.stringify({
     transcription: [

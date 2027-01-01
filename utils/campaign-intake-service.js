@@ -6,7 +6,8 @@ const fs = fsSync.promises;
 const { Transform, Readable } = require('stream');
 const { pipeline } = require('stream/promises');
 const { LocalFfmpegCampaignProvider } = require('./campaign-media-provider');
-const { finding, scoreboardFinding, rendering, framing } = require('./clip-engine');
+const { finding, scoreboardFinding, rendering } = require('./clip-engine');
+const { QuickClipService } = require('./quick-clip-service');
 
 // Saved paths always use "/" so a config written on Windows also works elsewhere.
 const toPosix = value => String(value || '').replaceAll('\\', '/');
@@ -24,6 +25,7 @@ class CampaignIntakeService {
   constructor(rootDir, options = {}) {
     this.rootDir = rootDir;
     this.mediaProvider = options.mediaProvider || new LocalFfmpegCampaignProvider(options);
+    this.quickClips = options.quickClips || new QuickClipService(rootDir);
     this.configPath = path.resolve(rootDir, 'data', 'campaigns', 'campaigns.json');
   }
 
@@ -272,6 +274,25 @@ class CampaignIntakeService {
     return { campaign: this.describe(campaign.id, campaign), logoPath: campaign.logoPath };
   }
 
+  async editorSource(campaignId, assetId) {
+    const config = await this.readConfig();
+    const campaign = this.requireCampaign(campaignId, config);
+    const { assets } = await this.listAssets(campaignId);
+    const asset = assets.find(item => item.id === assetId);
+    if (!asset) throw this.invalid('Approved source asset not found');
+    if (asset.rightsConfirmed !== true || !asset.rightsConfirmedAt) {
+      throw this.invalid('Confirm that you have the rights to use this video before editing');
+    }
+    if (!campaign.logoPath) throw this.invalid('Upload the official campaign logo before editing');
+    const logoPath = path.resolve(this.rootDir, campaign.logoPath);
+    const campaignRoot = path.resolve(this.rootDir, 'data', 'campaigns', campaign.id);
+    if (!logoPath.startsWith(`${campaignRoot}${path.sep}`)) throw this.invalid('Campaign logo path is not allowed');
+    await fs.access(logoPath);
+    const sourcePath = this.resolveAssetPath(asset);
+    await fs.access(sourcePath);
+    return { asset, sourcePath };
+  }
+
   async renderClip(campaignId, input = {}) {
     const config = await this.readConfig();
     const campaign = this.requireCampaign(campaignId, config);
@@ -308,7 +329,7 @@ class CampaignIntakeService {
     const postCaption = caption.text;
     const subtitleText = String(input.subtitleText || '').trim();
     const requiredPhrases = (campaign.requiredPhrases || []).map(phrase => String(phrase).trim()).filter(Boolean);
-    const captions = this.timedCaptions(subtitleText, duration).concat(
+    const campaignCaptions = this.timedCaptions(subtitleText, duration).concat(
       requiredPhrases.map((text, index) => ({
         start: index * duration / Math.max(1, requiredPhrases.length),
         end: (index + 1) * duration / Math.max(1, requiredPhrases.length),
@@ -316,28 +337,34 @@ class CampaignIntakeService {
         y: 30
       }))
     );
-    const layout = framing.LAYOUTS.includes(input.layout) ? input.layout : 'fill';
+    const editorSettings = this.quickClips.cleanSettings(metadata, {
+      ...(input.settings && typeof input.settings === 'object' ? input.settings : input),
+      start: startSeconds,
+      duration
+    });
+    const banner = String(editorSettings.banner || '').trim();
+    editorSettings.banner = /#ad\b/i.test(banner) ? banner : `#ad${banner ? ` ${banner}` : ''}`.slice(0, 80);
+    const captions = editorSettings.captions.concat(campaignCaptions.map(caption => ({
+      ...caption,
+      start: caption.start + startSeconds,
+      end: caption.end + startSeconds
+    })));
+    const layout = editorSettings.layout;
     const captionsPath = path.join(outputDir, `clip-${Date.now()}-${crypto.randomBytes(3).toString('hex')}.srt`);
-    await fs.writeFile(captionsPath, this.buildTimedSrt(captions, duration), 'utf8');
+    await fs.writeFile(captionsPath, this.buildTimedSrt(captions.map(caption => ({
+      ...caption,
+      start: caption.start - startSeconds,
+      end: caption.end - startSeconds
+    })), duration), 'utf8');
     let rendered;
     try {
       rendered = await rendering.renderClip({
         sourceId: asset.id,
-        source: { file: sourcePath, duration: metadata.duration, width: metadata.width, height: metadata.height },
+        source: { file: sourcePath, duration: metadata.duration, width: metadata.width, height: metadata.height, hasAudio: metadata.audio },
         settings: {
-          start: startSeconds,
-          duration,
-          layout,
-          panX: 50,
-          zoom: 1,
+          ...editorSettings,
           logoPath,
           captions,
-          captionStyle: input.captionStyle || 'outline',
-          captionSize: 58,
-          captionY: 75,
-          banner: '',
-          watermark: '',
-          progressBar: false
         },
         folder: outputDir,
         fontsDir: path.resolve(this.rootDir, 'dashboard', 'fonts'),
@@ -361,6 +388,8 @@ class CampaignIntakeService {
       startSeconds,
       duration,
       layout,
+      banner: editorSettings.banner,
+      cuts: editorSettings.cuts,
       format: '9:16',
       originalAudioOnly: true,
       addedMusic: false,
@@ -562,6 +591,7 @@ class CampaignIntakeService {
       { id: 'minimum_duration', label: 'Minimum 10 seconds', passed: metadata.duration >= 10 },
       { id: 'maximum_duration', label: 'Maximum 30 seconds', passed: metadata.duration <= 30.1 },
       { id: 'valid_mp4', label: 'Valid MP4 with video and audio', passed: metadata.video && metadata.audio },
+      { id: 'ad_banner', label: '#ad in video banner', passed: /#ad\b/i.test(String(clip.banner || '')) },
       { id: 'english_captions', label: 'English captions present', passed: /[A-Za-z]/.test(caption) && !/[\u0400-\u04FF\u4E00-\u9FFF]/.test(caption) },
       { id: 'timed_captions', label: 'On-video captions present when provided', passed: !(clip.subtitleText || (clip.requiredPhrases || []).length) || hasTimedCaptions },
       { id: 'caption_phrase', label: 'Exact caption phrase', passed: exactPhrase },

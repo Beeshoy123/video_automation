@@ -40,6 +40,33 @@ class CampaignTrackerService {
     });
   }
 
+  async createPlatformPosts(campaignId, packageId) {
+    const packageKey = String(packageId || '');
+    if (!/^[a-zA-Z0-9._-]{1,120}$/.test(packageKey)) throw httpError(400, 'Invalid export package ID');
+    return this.mutate(campaignId, tracker => {
+      for (const [platform, label] of [['tiktok', 'TikTok'], ['instagram', 'Instagram']]) {
+        if (tracker.clips.some(clip => clip.exportPackageId === packageKey && clip.platform === platform)) continue;
+        const values = validateClipInput({
+          title: `Campaign clip ${packageKey} · ${label}`.slice(0, 120),
+          minutesSpent: 0,
+          checklist: { approvedFootage: true, adBanner: true, adCaption: true }
+        }, { creating: true });
+        tracker.clips.unshift({
+          id: `clip_${crypto.randomUUID()}`,
+          ...values,
+          platform,
+          exportPackageId: packageKey,
+          postUrl: '',
+          postedAt: null,
+          views: 0,
+          approval: 'pending',
+          createdAt: this.timestamp(),
+          updatedAt: this.timestamp()
+        });
+      }
+    });
+  }
+
   async updateClip(campaignId, clipId, input) {
     const values = validateClipInput(input);
     return this.mutate(campaignId, tracker => {

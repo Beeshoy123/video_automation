@@ -176,7 +176,9 @@ function registerOperatorRoutes(context) {
 
   app.post('/api/campaigns/:campaignId/exports', protect, async (req, res) => {
     try {
-      return res.status(201).json({ success: true, result: await campaignIntake.exportPackage(req.params.campaignId, req.body || {}) });
+      const result = await campaignIntake.exportPackage(req.params.campaignId, req.body || {});
+      const tracker = await campaignTracker.createPlatformPosts(req.params.campaignId, result.packageId);
+      return res.status(201).json({ success: true, result, tracker });
     } catch (error) { return res.status(error.status || 500).json({ success: false, error: error.message, code: error.code, report: error.report }); }
   });
 

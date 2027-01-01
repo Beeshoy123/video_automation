@@ -207,27 +207,79 @@ test('campaign renders through the shared engine and keeps post captions separat
   });
   await local.saveLogo('demo', { filename: 'logo.png', buffer: Buffer.from('logo bytes') });
   const postCaption = local.generateCaption(campaign, { body: 'POST ONLY WORDS', hashtags: '#One #Two' }).text;
+  await assert.rejects(local.renderClip('demo', {
+    assetId: asset.id, startSeconds: 0, duration: 9, postCaption
+  }), /between 10 and 30 seconds/);
+  await assert.rejects(local.renderClip('demo', {
+    assetId: asset.id, startSeconds: 0, duration: 31, postCaption
+  }), /between 10 and 30 seconds/);
   const result = await local.renderClip('demo', {
     assetId: asset.id,
     startSeconds: 0,
     duration: 20,
     postCaption,
     subtitleText: 'On screen only',
-    layout: 'fit'
+    settings: {
+      layout: 'fit',
+      panX: 35,
+      zoom: 1.2,
+      banner: '#ad Partner',
+      watermark: '@channel',
+      progressBar: true,
+      captions: [{ start: 2, end: 5, text: 'Editor caption' }],
+      cuts: []
+    }
   });
 
   assert.equal(result.postCaption, postCaption);
   assert.equal(result.captionText, postCaption);
   assert.equal(result.subtitleText, 'On screen only');
   assert.equal(result.layout, 'fit');
+  assert.equal(result.banner, '#ad Partner');
   assert.match(renderedFilter, /overlay=W-w-42:42/);
-  assert.match(renderedAss, /ON SCREEN ONLY/);
-  assert.match(renderedAss, /DISPLAY SCORE/);
+  assert.match(renderedAss, /ON.*SCREEN ONLY/);
+  assert.match(renderedAss, /EDITOR.*CAPTION/);
+  assert.match(renderedAss, /@channel/);
+  assert.match(renderedAss, /DISPLAY.*SCORE/);
   assert.doesNotMatch(renderedAss, /POST ONLY WORDS|Campaign highlight/);
   assert.match(renderedAss, /\\pos\(540,1440\)/);
   assert.match(renderedAss, /\\pos\(540,576\)/);
   const checks = await local.complianceChecks(campaign, result);
   assert.deepEqual(checks.filter(check => !check.passed).map(check => check.id), []);
+
+  const manifestPath = path.resolve(root, result.outputPath) + '.json';
+  const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
+  manifest.banner = '';
+  await fs.writeFile(manifestPath, JSON.stringify(manifest));
+  const failedReview = await local.reviewPackage('demo', { outputPath: result.outputPath });
+  assert.equal(failedReview.passed, false);
+  assert.equal(failedReview.checks.find(check => check.id === 'ad_banner').passed, false);
+  await assert.rejects(
+    local.exportPackage('demo', { outputPath: result.outputPath }),
+    error => error.code === 'CAMPAIGN_COMPLIANCE_BLOCKED'
+  );
+});
+
+test('campaign editor refuses missing rights confirmation or logo', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'campaign-editor-gate-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const local = new CampaignIntakeService(root, {
+    mediaProvider: { probe: async () => ({ duration: 20, audio: true, video: true, width: 640, height: 360 }) }
+  });
+  const campaign = await local.createCampaign({ name: 'Editor gate' });
+  const asset = await local.ingest('editor-gate', {
+    filename: 'source.mp4',
+    sourceFolder: campaign.approvedFolder,
+    buffer: Buffer.from('video bytes'),
+    rightsConfirmed: true
+  });
+  await assert.rejects(local.editorSource('editor-gate', asset.id), /official campaign logo/);
+  await local.saveLogo('editor-gate', { filename: 'logo.png', buffer: Buffer.from('logo bytes') });
+  const intake = await local.listAssets('editor-gate');
+  intake.assets[0].rightsConfirmed = false;
+  intake.assets[0].rightsConfirmedAt = null;
+  await fs.writeFile(local.manifestPath('editor-gate'), JSON.stringify(intake));
+  await assert.rejects(local.editorSource('editor-gate', asset.id), /Confirm that you have the rights/);
 });
 
 test('campaign paths saved on Windows are read with forward slashes', async () => {

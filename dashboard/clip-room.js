@@ -25,8 +25,9 @@
 
   const MIN_SECONDS = 5;
   const MAX_SECONDS = 60;
-  const state = { sources: [], source: null, suggestions: [], waveform: [], scoreBox: null, scoreDraft: null, scoreBoxMode: false, scoreStart: null, start: 0, length: 30, layout: 'fill', captions: [], cuts: [], cutsFor: null, stopAt: null, localUrls: new Map(), busy: false, transcribing: false, transcription: 0, drawing: false, analysis: 0, speechBusy: false, speechRequest: 0, faceKeyframes: [], faceRequest: 0, faceBusy: false, faceVision: null };
-  const wizardPanels = Array.from(root.querySelectorAll('.qc-step-panel'));
+  const state = { sources: [], source: null, mode: 'free', suggestions: [], waveform: [], scoreBox: null, scoreDraft: null, scoreBoxMode: false, scoreStart: null, start: 0, length: 30, layout: 'fill', captions: [], cuts: [], cutsFor: null, stopAt: null, localUrls: new Map(), busy: false, transcribing: false, transcription: 0, drawing: false, analysis: 0, speechBusy: false, speechRequest: 0, faceKeyframes: [], faceRequest: 0, faceBusy: false, faceVision: null };
+  const wizardPanels = Array.from(root.querySelectorAll('.qc-step-panel[data-clip-step]'));
+  const wizardSteps = [...new Set(wizardPanels.map(panel => Number(panel.dataset.clipStep)))];
 
   // ----- remembered work (this browser only) -----
   const STORE = 'clipRoom.v1';
@@ -91,13 +92,14 @@
   const sourceUrl = id => `/api/clips/sources/${encodeURIComponent(id)}`;
 
   function renderClipWizard() {
-    if (!wizardPanels.length) return;
+    if (!wizardSteps.length) return;
     const savedIndex = Number(root.dataset.qcWizardStep || 0);
-    const index = clamp(Number.isFinite(savedIndex) ? savedIndex : 0, 0, wizardPanels.length - 1);
+    const index = clamp(Number.isFinite(savedIndex) ? savedIndex : 0, 0, wizardSteps.length - 1);
+    const step = wizardSteps[index];
     root.dataset.qcWizardStep = String(index);
-    wizardPanels.forEach((panel, panelIndex) => panel.classList.toggle('qc-step-hidden', panelIndex !== index));
+    wizardPanels.forEach(panel => panel.classList.toggle('qc-step-hidden', Number(panel.dataset.clipStep) !== step));
 
-    const title = wizardPanels[index].querySelector('h3')?.textContent.trim().replace(/^\d+\s*/, '') || 'Clip';
+    const title = wizardPanels.find(panel => Number(panel.dataset.clipStep) === step)?.querySelector('h3')?.textContent.trim().replace(/^\d+\s*/, '') || 'Clip';
     const progress = q('[data-qc-wizard-progress]');
     const titleNode = q('[data-qc-wizard-title]');
     const meter = q('.qc-wizard-meter');
@@ -105,20 +107,32 @@
     const back = q('[data-qc-wizard-back]');
     const next = q('[data-qc-wizard-next]');
     if (progress) {
-      progress.textContent = `Step ${index + 1} of ${wizardPanels.length}`;
-      progress.setAttribute('aria-label', `${title}, step ${index + 1} of ${wizardPanels.length}`);
+      progress.textContent = `Step ${index + 1} of ${wizardSteps.length}`;
+      progress.setAttribute('aria-label', `${title}, step ${index + 1} of ${wizardSteps.length}`);
     }
     if (titleNode) titleNode.textContent = title;
     if (meter) {
-      meter.setAttribute('aria-valuemax', String(wizardPanels.length));
+      meter.setAttribute('aria-valuemax', String(wizardSteps.length));
       meter.setAttribute('aria-valuenow', String(index + 1));
     }
-    if (fill) fill.style.width = `${((index + 1) / wizardPanels.length) * 100}%`;
+    if (fill) fill.style.width = `${((index + 1) / wizardSteps.length) * 100}%`;
     if (back) back.disabled = index === 0;
     if (next) {
-      next.disabled = index === 0 && !state.source;
-      next.classList.toggle('hidden', index === wizardPanels.length - 1);
+      next.disabled = !canAdvance(index);
+      next.classList.toggle('hidden', index === wizardSteps.length - 1);
     }
+  }
+
+  function canAdvance(index) {
+    if (index === 0) return state.mode !== 'campaign' || Boolean(q('#active-campaign-select').value);
+    if (index === 1) {
+      if (!state.source || (state.mode === 'campaign' && state.source.duration < 10)) return false;
+      return state.mode !== 'campaign' || (
+        state.source.campaignId === q('#active-campaign-select').value
+        && Boolean(state.source.campaignAssetId)
+      );
+    }
+    return true;
   }
 
   function setClipWizardStep(index) {
@@ -128,11 +142,11 @@
 
   function moveClipWizard(delta) {
     const currentIndex = Number(root.dataset.qcWizardStep || 0);
-    if (delta > 0 && currentIndex === 0 && !state.source) return;
-    const nextIndex = clamp(currentIndex + delta, 0, wizardPanels.length - 1);
+    if (delta > 0 && !canAdvance(currentIndex)) return;
+    const nextIndex = clamp(currentIndex + delta, 0, wizardSteps.length - 1);
     if (nextIndex === currentIndex) return;
     setClipWizardStep(nextIndex);
-    wizardPanels[nextIndex]
+    wizardPanels.find(panel => Number(panel.dataset.clipStep) === wizardSteps[nextIndex])
       ?.querySelector('input:not([type="file"]), select, textarea, button:not([data-qc-wizard-back]):not([data-qc-wizard-next])')
       ?.focus({ preventScroll: true });
   }
@@ -140,7 +154,64 @@
   function setupClipWizard() {
     q('[data-qc-wizard-back]')?.addEventListener('click', () => moveClipWizard(-1));
     q('[data-qc-wizard-next]')?.addEventListener('click', () => moveClipWizard(1));
+    q('#qc-mode')?.addEventListener('change', event => setMode(event.currentTarget.value));
+    q('#active-campaign-select')?.addEventListener('change', renderClipWizard);
+    window.addEventListener('clip-room:select-source', event => {
+      const { source, campaignId, assetId } = event.detail || {};
+      if (!source || !campaignId || !assetId) return;
+      state.mode = 'campaign';
+      q('#qc-mode').value = 'campaign';
+      source.campaignId = campaignId;
+      source.campaignAssetId = assetId;
+      state.sources = [source, ...state.sources.filter(item => item.id !== source.id)];
+      const ordinarySources = state.sources.filter(item => !item.campaignId);
+      q('#qc-source').innerHTML = ordinarySources.length
+        ? ordinarySources.map(item => `<option value="${escapeHTML(item.id)}">${escapeHTML(item.name)} · ${fmt(item.duration)}</option>`).join('')
+        : '<option value="">No videos yet</option>';
+      applyMode();
+      selectSource(source);
+      setClipWizardStep(1);
+    });
+    applyMode();
     renderClipWizard();
+  }
+
+  function setMode(mode) {
+    const nextMode = mode === 'campaign' ? 'campaign' : 'free';
+    if (state.mode !== nextMode) {
+      state.mode = nextMode;
+      if (state.source?.campaignId && nextMode === 'free') {
+        selectSource(state.sources.find(source => !source.campaignId) || null);
+      } else if (state.source && !state.source.campaignId && nextMode === 'campaign') {
+        selectSource(null);
+      }
+    }
+    applyMode();
+    renderClipWizard();
+  }
+
+  function applyMode() {
+    root.querySelectorAll('[data-clip-mode]').forEach(node => {
+      node.classList.toggle('hidden', node.dataset.clipMode !== state.mode);
+    });
+    const campaign = state.mode === 'campaign';
+    q('#qc-length').querySelectorAll('option').forEach(option => {
+      option.hidden = (campaign && Number(option.value) > 30) || (!campaign && Number(option.value) < 10);
+    });
+    q('#qc-duration').min = campaign ? '10' : '5';
+    q('#qc-duration').max = campaign ? '30' : '60';
+    q('#qc-duration').closest('label').querySelector('span').textContent = campaign ? 'Length (10–30)' : 'Length (5–60)';
+    if (campaign) {
+      const banner = q('#qc-banner').value.trim();
+      q('#qc-banner').value = /#ad\b/i.test(banner) ? banner : `#ad${banner ? ` ${banner}` : ''}`.slice(0, 80);
+      if (Number(q('#qc-length').value) > 30 || Number(q('#qc-length').value) < 10) q('#qc-length').value = '15';
+      if (state.source) setTrim(state.start, state.length);
+    } else if (Number(q('#qc-length').value) < 10) {
+      q('#qc-length').value = '30';
+      if (state.source) setTrim(state.start, state.length);
+    }
+    q('#qc-delete').disabled = !state.source || Boolean(state.source.campaignId);
+    q('#qc-render').textContent = campaign ? 'Render campaign clip' : state.source ? 'Make clip' : 'Add a video first';
   }
 
   function settings() {
@@ -351,13 +422,15 @@
   // ----- videos -----
   async function loadSources(selectId) {
     const { sources } = await api('/api/clips/sources');
-    state.sources = sources;
-    const wanted = selectId || state.source?.id || recall('last') || sources[0]?.id;
-    q('#qc-source').innerHTML = sources.length
-      ? sources.map(source => `<option value="${escapeHTML(source.id)}">${escapeHTML(source.name)} · ${fmt(source.duration)}</option>`).join('')
+    const regularSources = sources.filter(source => !source.campaignId && !source.campaignAssetId);
+    const campaignSource = state.source?.campaignId ? state.source : null;
+    state.sources = [...regularSources, ...(campaignSource ? [campaignSource] : [])];
+    const wanted = selectId || state.source?.id || recall('last') || regularSources[0]?.id;
+    q('#qc-source').innerHTML = regularSources.length
+      ? regularSources.map(source => `<option value="${escapeHTML(source.id)}">${escapeHTML(source.name)} · ${fmt(source.duration)}</option>`).join('')
       : '<option value="">No videos yet</option>';
-    const source = sources.find(item => item.id === wanted) || sources[0] || null;
-    if (source) q('#qc-source').value = source.id;
+    const source = state.sources.find(item => item.id === wanted) || regularSources[0] || campaignSource || null;
+    if (source && !source.campaignId) q('#qc-source').value = source.id;
     if (source?.id !== state.source?.id) selectSource(source);
     else state.source = source;
     renderClips();
@@ -405,7 +478,7 @@
     q('#qc-analyze').textContent = 'Find loud moments';
     q('#qc-empty').classList.toggle('hidden', Boolean(source));
     q('#qc-empty').textContent = source ? '' : 'Add a video to start.';
-    q('.qc-source-controls').classList.toggle('hidden', !source);
+    q('.qc-source-controls').classList.toggle('hidden', !source || Boolean(source.campaignId));
     wave.classList.toggle('hidden', !source);
     video.pause();
     faceVideo.removeAttribute('src');
@@ -416,7 +489,8 @@
       video.removeAttribute('src');
       video.load();
     }
-    for (const id of ['#qc-analyze', '#qc-speech-analyze', '#qc-delete', '#qc-play', '#qc-render', '#qc-here', '#qc-end-here', '#qc-auto-caption', '#qc-find-cuts', '#qc-follow-face']) q(id).disabled = !source;
+    for (const id of ['#qc-analyze', '#qc-scene-analyze', '#qc-speech-analyze', '#qc-play', '#qc-render', '#qc-here', '#qc-end-here', '#qc-auto-caption', '#qc-find-cuts', '#qc-follow-face']) q(id).disabled = !source;
+    q('#qc-delete').disabled = !source || Boolean(source.campaignId);
     q('#qc-speech-status').textContent = '';
     q('#qc-speech-status').classList.remove('danger-text');
     q('#qc-speech-progress').classList.add('hidden');
@@ -426,7 +500,7 @@
     q('#qc-score-detect').disabled = !source || !state.scoreBox;
     q('#qc-score-mode').setAttribute('aria-pressed', 'false');
     q('#qc-score-status').textContent = state.scoreBox ? 'Score box selected. You can draw it again or find changes.' : 'No score box selected.';
-    q('#qc-render').textContent = source ? 'Make clip' : 'Add a video first';
+    q('#qc-render').textContent = state.mode === 'campaign' ? 'Render campaign clip' : source ? 'Make clip' : 'Add a video first';
     syncTrim();
     renderSuggestions();
     renderCaptions();
@@ -511,15 +585,16 @@
     const request = state.analysis;
     // Old suggestions have the old length, so hide them until the new ones arrive.
     q('#qc-suggestions').classList.toggle('hidden', keepSelection);
-    const button = mode === 'scoreboard' ? q('#qc-score-detect') : q('#qc-analyze');
+    const button = mode === 'scoreboard' ? q('#qc-score-detect') : mode === 'camera-cuts' ? q('#qc-scene-analyze') : q('#qc-analyze');
     button.disabled = true;
     const originalText = button.textContent;
-    button.textContent = mode === 'scoreboard' ? 'Checking score…' : 'Listening…';
+    button.textContent = mode === 'scoreboard' ? 'Checking score…' : mode === 'camera-cuts' ? 'Finding cuts…' : 'Listening…';
     try {
       const body = mode === 'scoreboard'
         ? { mode, scoreBox: state.scoreBox, maxClips: Number(q('#qc-max').value) }
         : { clipSeconds: Number(q('#qc-length').value), maxClips: Number(q('#qc-max').value) };
-      const result = await api(`${sourceUrl(source.id)}/analyze`, { method: 'POST', body: JSON.stringify(body) });
+      const endpoint = mode === 'camera-cuts' ? 'camera-cuts' : 'analyze';
+      const result = await api(`${sourceUrl(source.id)}/${endpoint}`, { method: 'POST', body: JSON.stringify(body) });
       if (request !== state.analysis) return;
       state.suggestions = result.suggestions;
       if (Array.isArray(result.waveform)) state.waveform = result.waveform;
@@ -614,8 +689,9 @@
   // ----- trim -----
   function setTrim(start, length) {
     const total = state.source?.duration || 0;
-    const shortest = Math.min(MIN_SECONDS, total);
-    const nextLength = round1(clamp(length, shortest, Math.min(MAX_SECONDS, total)));
+    const shortest = Math.min(state.mode === 'campaign' ? 10 : MIN_SECONDS, total);
+    const longest = Math.min(state.mode === 'campaign' ? 30 : MAX_SECONDS, total);
+    const nextLength = round1(clamp(length, shortest, Math.max(shortest, longest)));
     const nextStart = round1(clamp(start, 0, Math.max(0, total - nextLength)));
     if (Math.abs(nextStart - state.start) > 0.05 || Math.abs(nextLength - state.length) > 0.05) {
       const wasFollowing = q('#qc-follow-face').checked;
@@ -1044,11 +1120,54 @@
     if (!source || state.busy || state.transcribing) return;
     const lost = captionReach().outside.length;
     if (lost && !confirm(`${lost} caption line(s) are outside this clip and won't appear. Make the clip anyway?`)) return;
+    if (state.mode === 'campaign') return renderCampaignClip(source);
     await followRender(async () => {
       const { job } = await api(`${sourceUrl(source.id)}/render`, { method: 'POST', body: JSON.stringify({ ...settings(), start: state.start, duration: state.length }) });
       remember('job', job.id);
       return job;
     });
+  }
+
+  async function renderCampaignClip(source) {
+    const campaignId = q('#active-campaign-select').value;
+    const preview = q('#campaign-caption-preview');
+    const postCaption = preview?.dataset.campaignId === campaignId ? preview.dataset.postCaption : '';
+    if (!source.campaignAssetId || source.campaignId !== campaignId) {
+      return fail(new Error('Choose an approved campaign video in step 2.'));
+    }
+    if (!postCaption) return fail(new Error('Check the campaign post caption before rendering.'));
+    state.busy = true;
+    const button = q('#qc-render');
+    const bar = q('#qc-render-bar');
+    button.disabled = true;
+    button.textContent = 'Rendering campaign clip…';
+    q('#qc-render-progress').classList.remove('hidden');
+    bar.style.width = '25%';
+    try {
+      const response = await api(`/api/campaigns/${encodeURIComponent(campaignId)}/clips/render`, {
+        method: 'POST',
+        body: JSON.stringify({
+          assetId: source.campaignAssetId,
+          startSeconds: state.start,
+          duration: state.length,
+          postCaption,
+          settings: { ...settings(), start: state.start, duration: state.length }
+        })
+      });
+      bar.style.width = '80%';
+      window.setCampaignComplianceOutputs([response.result.outputPath]);
+      await window.reviewCampaignCompliance(response.result.outputPath);
+      bar.style.width = '100%';
+      showToast('Campaign clip rendered. Compliance review is complete.');
+    } catch (error) {
+      fail(error);
+    } finally {
+      state.busy = false;
+      button.disabled = !state.source;
+      button.textContent = 'Render campaign clip';
+      bar.style.width = '0';
+      q('#qc-render-progress').classList.add('hidden');
+    }
   }
 
   // A clip still being made when the page was refreshed: pick its progress back up.
@@ -1148,6 +1267,7 @@
     } catch (error) { fail(error); }
   });
   q('#qc-analyze').addEventListener('click', () => analyze().catch(fail));
+  q('#qc-scene-analyze').addEventListener('click', () => analyze({ mode: 'camera-cuts' }).catch(fail));
   q('#qc-speech-analyze').addEventListener('click', findSpeechMoments);
   q('#qc-score-mode').addEventListener('click', () => {
     state.scoreBoxMode = !state.scoreBoxMode;

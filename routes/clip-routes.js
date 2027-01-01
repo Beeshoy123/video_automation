@@ -5,7 +5,7 @@ const path = require('path');
 const { TaskManager } = require('../utils/task-manager');
 const { youtubeUrl } = require('../utils/link-import');
 
-function registerClipRoutes({ app, quickClips, requireAPIKey }) {
+function registerClipRoutes({ app, quickClips, campaignIntake, requireAPIKey }) {
   const protect = requireAPIKey();
   const jobs = new Map();
   // One render at a time keeps the computer usable.
@@ -26,6 +26,15 @@ function registerClipRoutes({ app, quickClips, requireAPIKey }) {
   });
 
   app.get('/api/clips/sources', handle(async (_req, res) => res.json({ sources: await quickClips.listSources() })));
+
+  app.post('/api/campaigns/:campaignId/source-assets/:assetId/editor-source', protect, handle(async (req, res) => {
+    const { asset, sourcePath } = await campaignIntake.editorSource(req.params.campaignId, req.params.assetId);
+    const source = await quickClips.registerReference(sourcePath, asset.filename, {
+      campaignId: req.params.campaignId,
+      assetId: asset.id
+    });
+    res.status(201).json({ success: true, source, campaignId: req.params.campaignId, assetId: asset.id });
+  }));
 
   app.put('/api/clips/sources', protect, handle(async (req, res) => {
     let filename;
@@ -68,6 +77,10 @@ function registerClipRoutes({ app, quickClips, requireAPIKey }) {
     res.json({ success: true, ...result });
   }));
 
+  app.post('/api/clips/sources/:sourceId/camera-cuts', protect, handle(async (req, res) => {
+    res.json({ success: true, ...await quickClips.analyzeCameraCuts(req.params.sourceId, req.body || {}) });
+  }));
+
   app.post('/api/clips/sources/:sourceId/speech-moments', protect, handle(async (req, res) => {
     const { sourceId } = req.params;
     const clipSeconds = Number(req.body?.clipSeconds ?? 30);
@@ -107,6 +120,9 @@ function registerClipRoutes({ app, quickClips, requireAPIKey }) {
   app.post('/api/clips/sources/:sourceId/render', protect, handle(async (req, res) => {
     const { sourceId } = req.params;
     const source = await quickClips.getSource(sourceId);
+    if (source.campaignId || source.campaignAssetId) {
+      return fail(res, Object.assign(new Error('Campaign footage must render through campaign compliance checks'), { status: 403 }));
+    }
     quickClips.cleanSettings(source, req.body || {}); // reject bad settings before queueing
     const job = { id: `clipjob_${crypto.randomUUID()}`, sourceId, status: 'queued', progress: 0 };
     const task = renders.submit(job.id, async () => {

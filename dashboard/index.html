@@ -269,8 +269,15 @@
             </div>
           </div>
           <div class="qc-step-column">
-            <article class="panel qc-step-panel">
-              <h3><b>1</b> Add video</h3>
+            <article class="panel qc-step-panel" data-clip-step="1">
+              <h3><b>1</b> Free or Campaign</h3>
+              <label><span>Clip type</span><select id="qc-mode"><option value="free">Free · My channel</option><option value="campaign">Campaign</option></select></label>
+              <p class="meta-line">Campaign mode keeps your brief, approved footage, rights and logo attached through export.</p>
+              <div id="qc-campaign-brief"></div>
+            </article>
+            <article class="panel qc-step-panel" data-clip-step="2">
+              <h3><b>2</b> Video</h3>
+              <div id="qc-free-video" data-clip-mode="free">
               <label class="qc-dropzone">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M5 14v5h14v-5"/></svg>
                 <strong>Choose a video</strong>
@@ -288,11 +295,15 @@
                 <label><span>Your videos</span><select id="qc-source"></select></label>
                 <button id="qc-delete" type="button" class="text-button danger-text">Delete this video</button>
               </div>
+              </div>
+              <div id="qc-campaign-video"></div>
+              <div id="qc-campaign-assets"></div>
             </article>
-            <article class="panel qc-step-panel qc-moment-panel">
-              <h3><b>2</b> Pick moment</h3>
-              <label><span>Clip length</span><select id="qc-length"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select></label>
+            <article class="panel qc-step-panel qc-moment-panel" data-clip-step="3">
+              <h3><b>3</b> Moment</h3>
+              <label><span>Clip length</span><select id="qc-length"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="25">25 seconds</option><option value="30" selected>30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select></label>
               <button id="qc-analyze" type="button" class="button secondary">Find loud moments</button>
+              <button id="qc-scene-analyze" type="button" class="button secondary">Find camera cuts</button>
               <button id="qc-speech-analyze" type="button" class="button secondary" disabled>Find moments from speech</button>
               <p class="meta-line qc-speech-privacy">Only transcript text is sent to AI — never video or audio.</p>
               <div id="qc-speech-progress" class="qc-progress hidden" role="progressbar" aria-label="Speech moment search progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="qc-speech-progress-bar"></i></div>
@@ -339,8 +350,8 @@
             <canvas id="qc-wave" class="qc-wave hidden" width="600" height="72" aria-label="Loudness over the whole video. Click to jump."></canvas>
           </article>
           <div class="qc-tools-column">
-            <article class="panel qc-step-panel qc-style-panel">
-              <h3><b>3</b> Style</h3>
+            <article class="panel qc-step-panel qc-style-panel" data-clip-step="4">
+              <h3><b>4</b> Edit</h3>
               <div class="qc-layouts">
                 <div class="qc-layout-choice"><button type="button" class="button secondary small active" data-qc-layout="fill">Fill</button><small>Fill the screen; edges may crop.</small></div>
                 <div class="qc-layout-choice"><button type="button" class="button secondary small" data-qc-layout="blur">Blur background</button><small>Show the full video with soft sides.</small></div>
@@ -362,8 +373,8 @@
                 </div>
               </details>
             </article>
-            <article class="panel qc-step-panel qc-caption-panel">
-              <h3><b>4</b> Captions</h3>
+            <article class="panel qc-step-panel qc-caption-panel" data-clip-step="4">
+              <h3><b>4</b> Edit</h3>
               <label><span>Paste the words said in this clip</span><textarea id="qc-script" rows="2" placeholder="Paste the words here"></textarea></label>
               <button id="qc-split" type="button" class="button secondary small">Spread across clip</button>
               <div class="qc-caption-auto">
@@ -381,24 +392,28 @@
               </details>
               <div id="qc-caption-warning" class="qc-warning hidden" role="status"><span></span><button id="qc-move-captions" type="button" class="button secondary small">Move them into this clip</button></div>
               <div id="qc-captions" class="qc-captions"></div>
-            </article>
-            <article class="panel qc-step-panel qc-export-panel">
-              <h3><b>5</b> Make clip</h3>
-              <div class="qc-tighten">
-                <button id="qc-find-cuts" type="button" class="button secondary small" disabled>Find pauses and filler words</button>
-                <p id="qc-cuts-note" class="meta-line" aria-live="polite">Optional. You check every cut before the clip is made.</p>
-                <div id="qc-cuts" class="qc-cuts"></div>
+              <div id="qc-edit-cuts">
+                <div class="qc-tighten">
+                  <button id="qc-find-cuts" type="button" class="button secondary small" disabled>Find pauses and filler words</button>
+                  <p id="qc-cuts-note" class="meta-line" aria-live="polite">Optional. You check every cut before the clip is made.</p>
+                  <div id="qc-cuts" class="qc-cuts"></div>
+                </div>
               </div>
+            </article>
+            <article class="panel qc-step-panel qc-export-panel" data-clip-step="5">
+              <h3><b>5</b> Finish</h3>
+              <div id="qc-campaign-finish"></div>
               <button id="qc-render" type="button" class="button primary">Add a video first</button>
               <div id="qc-render-progress" class="qc-progress hidden"><i id="qc-render-bar"></i></div>
               <div id="qc-clips" class="qc-list"></div>
+              <div id="qc-campaign-postfinish"></div>
             </article>
           </div>
         </div>
       </section>
 
       <!-- ============================================================
-           ROOM 2 · CLIP TO SHORTS · campaign clips (approved footage only)
+           ROOM 2 · CLIP TO SHORTS · campaign wizard support content
            Engines: FFmpeg &amp; Cut, Storage &amp; Gate
            ============================================================ -->
       <section id="campaign-view" class="view">
@@ -445,14 +460,13 @@
                   <button type="submit" class="button secondary">Check caption</button>
                 </form>
                 <pre id="campaign-caption-preview" class="campaign-caption-preview">Choose a campaign and check your caption against its rules.</pre>
-                <div class="campaign-render-options"><label><span>Words on video (optional)</span><textarea id="campaign-subtitle-body" rows="2" placeholder="Leave empty for no on-video subtitles"></textarea></label><label><span>Vertical layout</span><select id="campaign-clip-layout"><option value="fill">Fill the screen</option><option value="blur">Blurred sides</option><option value="fit">Fit with empty sides</option></select></label></div>
               </article>
             </div>
           </details>
           <details class="campaign-step" name="campaign-steps">
             <summary><span class="campaign-step-number">4</span><strong>Choose a highlight</strong></summary>
             <div class="campaign-step-content">
-              <article class="panel campaign-assets-panel"><div class="panel-heading"><div><p class="eyebrow">APPROVED SOURCE LIBRARY</p><h2>Find and make a clip</h2><p>Choose a camera-cut moment and render a 10–30 second clip.</p></div><span id="campaign-asset-count" class="status">0 files</span></div><div id="campaign-asset-list" class="campaign-asset-list"></div></article>
+              <article class="panel campaign-assets-panel"><div class="panel-heading"><div><p class="eyebrow">APPROVED SOURCE LIBRARY</p><h2>Choose approved footage</h2><p>Select a rights-confirmed source to open it in the shared editor.</p></div><span id="campaign-asset-count" class="status">0 files</span></div><div id="campaign-asset-list" class="campaign-asset-list"></div></article>
             </div>
           </details>
         </div>

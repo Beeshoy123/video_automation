@@ -106,6 +106,13 @@ test('campaign tracker persists checklist, posting deadline, metrics and minimum
     approval: 'pending',
     checklist: { approvedFootage: false, adBanner: false, adCaption: false }
   })).status, 400);
+
+  const platformPosts = await tracker.createPlatformPosts('new-campaign', 'clip-package-1');
+  assert.deepEqual(platformPosts.clips.slice(0, 2).map(item => item.platform), ['instagram', 'tiktok']);
+  assert.ok(platformPosts.clips.slice(0, 2).every(item =>
+    item.checklist.approvedFootage && item.checklist.adBanner && item.checklist.adCaption
+  ));
+  assert.equal((await tracker.createPlatformPosts('new-campaign', 'clip-package-1')).clips.length, platformPosts.clips.length);
 });
 
 test('campaign tracker adds the default maximum pay when loading older tracker files', async t => {

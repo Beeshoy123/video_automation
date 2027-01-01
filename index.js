@@ -483,7 +483,7 @@ class YouTubeAutomationAgent {
   }
 
   setupOperatorAPI() {
-    registerClipRoutes({ app: this.app, quickClips: this.quickClips, requireAPIKey: () => this.requireAPIKey() });
+    registerClipRoutes({ app: this.app, quickClips: this.quickClips, campaignIntake: this.campaignIntake, requireAPIKey: () => this.requireAPIKey() });
 
     registerOperatorRoutes({
       app: this.app,

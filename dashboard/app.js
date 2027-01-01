@@ -17,6 +17,26 @@ const ui = {
 const $ = selector => document.querySelector(selector);
 const $$ = selector => Array.from(document.querySelectorAll(selector));
 
+const campaignView = $('#campaign-view');
+if (campaignView) {
+  const mountCampaignPanel = (selector, target, mode = 'campaign') => {
+    const panel = campaignView.querySelector(selector);
+    const destination = $(target);
+    if (!panel || !destination) return;
+    panel.dataset.clipMode = mode;
+    destination.append(panel);
+  };
+  mountCampaignPanel('.campaign-intro', '#qc-campaign-brief');
+  mountCampaignPanel('.campaign-selector-panel', '#qc-campaign-brief');
+  mountCampaignPanel('.campaign-rules-panel', '#qc-campaign-brief');
+  mountCampaignPanel('.campaign-upload-panel', '#qc-campaign-video');
+  mountCampaignPanel('.campaign-assets-panel', '#qc-campaign-assets');
+  mountCampaignPanel('.campaign-caption-panel', '#qc-campaign-finish');
+  mountCampaignPanel('.campaign-compliance-panel', '#qc-campaign-postfinish');
+  mountCampaignPanel('.campaign-tracker-panel', '#qc-campaign-postfinish');
+  campaignView.remove();
+}
+
 const templateRail = $('#overview-view .template-rail');
 const createView = $('#operator-view');
 const createAdvancedAnchor = createView?.querySelector('.create-advanced');
@@ -258,14 +278,14 @@ function renderCampaignIntake(intake = {}) {
   selector.innerHTML = (ui.state?.campaignCatalog?.campaigns || []).map(item => `<option value="${escapeHTML(item.id)}" ${item.id === ui.state?.campaignCatalog?.activeCampaignId ? 'selected' : ''}>${escapeHTML(item.name)}</option>`).join('');
   const rightsNeeded = assets.some(asset => asset.rightsConfirmed !== true || !asset.rightsConfirmedAt);
   status.textContent = assets.length
-    ? `${assets.length} file${assets.length === 1 ? '' : 's'}${rightsNeeded ? ' · rights confirmation needed' : ''}`
+    ? `${assets.length} file${assets.length === 1 ? '' : 's'}${rightsNeeded ? ' · rights confirmation needed' : ''}${!campaign.logoPath ? ' · logo needed' : ''}`
     : 'No footage';
-  status.className = `status ${assets.length && !rightsNeeded ? 'success' : 'warning'}`;
+  status.className = `status ${assets.length && !rightsNeeded && campaign.logoPath ? 'success' : 'warning'}`;
   count.textContent = `${assets.length} file${assets.length === 1 ? '' : 's'}`;
   list.innerHTML = assets.length ? assets.slice().reverse().map(asset => {
     const rightsConfirmed = asset.rightsConfirmed === true && Boolean(asset.rightsConfirmedAt);
     const rightsAction = rightsConfirmed ? '' : `<form class="campaign-rights-form" data-campaign-rights-form="${escapeHTML(asset.id)}"><label><input name="confirmed" type="checkbox" required><span>I own or have permission to use this video.</span></label><button type="submit" class="button secondary small">Confirm rights</button></form>`;
-    return `<article class="campaign-asset"><div><strong>${escapeHTML(asset.filename)}</strong><span>${escapeHTML(asset.mimeType)} · ${(Number(asset.sizeBytes || 0) / 1024 / 1024).toFixed(1)} MB</span></div><div><span class="status ${rightsConfirmed ? 'success' : 'warning'}">${rightsConfirmed ? 'Rights confirmed' : 'Rights confirmation needed'}</span><small>SHA-256 ${escapeHTML(asset.sha256.slice(0, 16))}… · ${formatDate(asset.rightsConfirmedAt || asset.provenance?.capturedAt)}</small>${rightsAction}<button type="button" class="button secondary small" data-analyze-campaign-asset="${escapeHTML(asset.id)}">Analyze highlights</button></div></article>`;
+    return `<article class="campaign-asset"><div><strong>${escapeHTML(asset.filename)}</strong><span>${escapeHTML(asset.mimeType)} · ${(Number(asset.sizeBytes || 0) / 1024 / 1024).toFixed(1)} MB</span></div><div><span class="status ${rightsConfirmed ? 'success' : 'warning'}">${rightsConfirmed ? 'Rights confirmed' : 'Rights confirmation needed'}</span><small>SHA-256 ${escapeHTML((asset.sha256 || '').slice(0, 16))}… · ${formatDate(asset.rightsConfirmedAt || asset.provenance?.capturedAt)}</small>${rightsAction}<button type="button" class="button secondary small" data-use-campaign-asset="${escapeHTML(asset.id)}" ${!rightsConfirmed || !campaign.logoPath ? 'disabled' : ''}>Use in editor</button></div></article>`;
   }).join('') : empty('Upload the first campaign video to begin clip selection.');
   loadCampaignTracker(campaign.id);
 }
@@ -944,7 +964,7 @@ $('#profile-form [name="videoProvider"]')?.addEventListener('change', event => {
 const ROOMS = {
   home: [['overview', 'Home']],
   create: [['operator', 'Idea finder']],
-  clip: [['clip', 'My channel'], ['campaign', 'Campaign']],
+  clip: [['clip', 'Clip']],
   templates: [['templates', 'Templates']],
   library: [['pipeline', 'Review'], ['calendar', 'Calendar & ideas'], ['analytics', 'Analytics']],
   readiness: [['readiness', 'Production readiness']],
@@ -963,6 +983,14 @@ function renderRoomTabs(room, view) {
 }
 
 function switchView(view) {
+  if (view === 'campaign') {
+    const mode = $('#qc-mode');
+    if (mode) {
+      mode.value = 'campaign';
+      mode.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    view = 'clip';
+  }
   ui.currentView = view;
   const viewMeta = {
     overview: ['HOME', 'Home'],
@@ -2525,96 +2553,23 @@ $('#campaign-asset-list')?.addEventListener('submit', async event => {
 });
 
 $('#campaign-asset-list')?.addEventListener('click', async event => {
-  const button = event.target.closest('[data-analyze-campaign-asset]');
+  const button = event.target.closest('[data-use-campaign-asset]');
   if (!button) return;
   button.disabled = true;
-  button.textContent = 'Analyzing…';
+  button.textContent = 'Preparing…';
   try {
-    const response = await api(`/api/campaigns/${encodeURIComponent(activeCampaign().id)}/source-assets/${encodeURIComponent(button.dataset.analyzeCampaignAsset)}/analyze`, {
-      method: 'POST',
-      body: JSON.stringify({ mode: 'loudness' })
-    });
-    const result = response.result;
-    showToast('Loudness analysis completed.');
-    const proposals = result.proposals || [];
-    const proposalText = proposals.map(proposal => `${proposal.startSeconds}s · ${proposal.duration}s · ${proposal.rationale}`).join('\n') || 'No eligible 10–30 second windows found.';
-    showToast(proposalText, proposals.length ? 'success' : 'error');
-    if (proposals.length) {
-      const card = button.closest('.campaign-asset');
-      card.insertAdjacentHTML('beforeend', `<div class="campaign-proposals"><button type="button" class="button primary small" data-render-campaign-batch="${escapeHTML(button.dataset.analyzeCampaignAsset)}" data-proposals="${escapeHTML(JSON.stringify(proposals))}">Render all highlights</button>${proposals.slice(0, 5).map(proposal => `<button type="button" class="button secondary small" data-render-campaign-clip="${escapeHTML(button.dataset.analyzeCampaignAsset)}" data-start="${proposal.startSeconds}" data-duration="${proposal.duration}">Render ${proposal.duration}s clip</button>`).join('')}</div>`);
-    }
-  } catch (error) { showToast(error.message, 'error'); }
-  finally { button.disabled = false; button.textContent = 'Analyze highlights'; }
-});
-
-$('#campaign-asset-list')?.addEventListener('click', async event => {
-  const batchButton = event.target.closest('[data-render-campaign-batch]');
-  if (batchButton) {
     const campaign = activeCampaign();
-    const preview = $('#campaign-caption-preview');
-    const postCaption = preview.dataset.campaignId === campaign.id ? preview.dataset.postCaption : '';
-    if (!postCaption) return showToast('Generate the compliant post caption before rendering.', 'error');
-    batchButton.disabled = true;
-    batchButton.textContent = 'Rendering batch…';
-    try {
-      const proposals = JSON.parse(batchButton.dataset.proposals || '[]');
-      const result = await mutate(`/api/campaigns/${encodeURIComponent(campaign.id)}/clips/render-batch`, 'POST', {
-        assetId: batchButton.dataset.renderCampaignBatch,
-        proposals,
-        postCaption,
-        subtitleText: $('#campaign-subtitle-body').value,
-        layout: $('#campaign-clip-layout').value
-      }, 'Batch render queued.');
-      await watchCampaignJob(result.job.id);
-    } catch (_error) { /* toast already shown */ }
-    finally { batchButton.disabled = false; batchButton.textContent = 'Render all highlights'; }
-    return;
-  }
-  const button = event.target.closest('[data-render-campaign-clip]');
-  if (!button) return;
-  const campaign = activeCampaign();
-  const preview = $('#campaign-caption-preview');
-  const postCaption = preview.dataset.campaignId === campaign.id ? preview.dataset.postCaption : '';
-  if (!postCaption) return showToast('Generate the compliant post caption before rendering.', 'error');
-  try {
-    const result = await mutate(`/api/campaigns/${encodeURIComponent(campaign.id)}/clips/render`, 'POST', {
-      assetId: button.dataset.renderCampaignClip,
-      startSeconds: Number(button.dataset.start),
-      duration: Number(button.dataset.duration),
-      postCaption,
-      subtitleText: $('#campaign-subtitle-body').value,
-      layout: $('#campaign-clip-layout').value
-    }, 'Campaign clip rendered.');
-    const outputPath = result.result?.outputPath;
-    if (outputPath) {
-      setCampaignComplianceOutputs([outputPath]);
-      await reviewCampaignCompliance(outputPath);
-    }
-  } catch (_error) { /* toast already shown */ }
+    const response = await api(`/api/campaigns/${encodeURIComponent(campaign.id)}/source-assets/${encodeURIComponent(button.dataset.useCampaignAsset)}/editor-source`, {
+      method: 'POST',
+      body: JSON.stringify({})
+    });
+    window.dispatchEvent(new window.CustomEvent('clip-room:select-source', {
+      detail: { source: response.source, campaignId: response.campaignId, assetId: response.assetId }
+    }));
+    showToast('Approved video ready in the shared editor.');
+  } catch (error) { showToast(error.message, 'error'); }
+  finally { button.disabled = false; button.textContent = 'Use in editor'; }
 });
-
-async function watchCampaignJob(jobId) {
-  const campaignId = encodeURIComponent(activeCampaign().id);
-  const poll = async () => {
-    const response = await api(`/api/campaigns/${campaignId}/jobs/${encodeURIComponent(jobId)}`);
-    const job = response.job;
-    if (job.status === 'completed') {
-      showToast(`${job.rendered} rendered · ${job.failed} failed`, job.failed ? 'error' : 'success');
-      const outputs = (job.results || job.result?.results || [])
-        .map(item => item.outputPath)
-        .filter(Boolean);
-      if (outputs.length) {
-        setCampaignComplianceOutputs(outputs);
-        await reviewCampaignCompliance(outputs[0]);
-      }
-      return;
-    }
-    if (job.status === 'failed') throw new Error(job.error || 'Campaign render job failed');
-    showToast(`Rendering campaign clips: ${job.progress || 0}%`);
-    setTimeout(poll, 1000);
-  };
-  await poll();
-}
 
 function setCampaignComplianceOutputs(outputPaths = []) {
   const compliance = $('#campaign-compliance-panel');
@@ -2651,6 +2606,9 @@ async function reviewCampaignCompliance(outputPath) {
   }
 }
 
+window.setCampaignComplianceOutputs = setCampaignComplianceOutputs;
+window.reviewCampaignCompliance = reviewCampaignCompliance;
+
 $('#campaign-export-button')?.addEventListener('click', async event => {
   const button = event.currentTarget;
   button.disabled = true;
@@ -2665,6 +2623,7 @@ $('#campaign-export-button')?.addEventListener('click', async event => {
     }).join('');
     $('#campaign-export-files').innerHTML = fileLinks;
     $('#campaign-export-files').classList.remove('hidden');
+    if (result.tracker) setCampaignTracker(activeCampaign().id, result.tracker);
     showToast('Export package ready.');
   } catch (_error) { /* toast already shown */ }
   finally { button.disabled = false; button.textContent = 'Export package'; }
