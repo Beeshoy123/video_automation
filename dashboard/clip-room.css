@@ -82,7 +82,7 @@ body[data-room="clip"] #clip-view[data-view-enter] > * {
   gap: 12px; align-items: start;
 }
 .qc-grid .panel { padding: 12px; gap: 8px; align-content: start; }
-.qc-step-column, .qc-tools-column { display: contents; }
+.qc-step-column { grid-column: 1; }
 .qc-wizard-header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 16px; min-width: 0; padding: 4px 2px 8px; }
 .qc-wizard-heading { display: grid; gap: 4px; min-width: 0; }
 .qc-wizard-progress { color: var(--green); font: 11px var(--font-mono); }
@@ -164,7 +164,6 @@ body[data-room="clip"] #clip-view[data-view-enter] > * {
 .qc-captions { max-height: 180px; }
 .qc-warning { display: grid; gap: 8px; justify-items: start; padding: 9px 10px; border: 1px solid rgba(255, 194, 71, .6); background: rgba(255, 194, 71, .1); border-radius: var(--radius-sm); font-size: 12px; line-height: 1.4; }
 .qc-warning.hidden, .qc-warning .hidden { display: none; }
-.qc-export-panel #qc-render { width: 100%; min-height: 42px; }
 
 @media (max-width: 1250px) and (min-width: 701px) {
   .qc-grid { grid-template-columns: minmax(0, 1fr) minmax(220px, .8fr); }

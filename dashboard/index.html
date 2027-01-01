@@ -4,23 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#06080c">
-  <title>Lumen</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff4d5e'/%3E%3Cpath d='M12 9.5v13l11-6.5z' fill='white'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#141517">
+  <title>Video Studio</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f2c14e'/%3E%3Cpath d='M12 9.5v13l11-6.5z' fill='%231b1606'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/clip-room.css">
+  <link rel="stylesheet" href="/studio.css">
 </head>
 <body>
   <div class="aurora" aria-hidden="true"></div>
   <div class="spotlight" aria-hidden="true"></div>
   <div class="app-shell">
     <aside class="sidebar">
-      <a class="brand" href="#overview" aria-label="Lumen home">
+      <a class="brand" href="#overview" aria-label="Video Studio home">
         <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
-        <span><strong id="brand-name">Lumen</strong><small>Video studio</small></span>
+        <span><strong id="brand-name">Video Studio</strong></span>
       </a>
       <p class="sidebar-label" aria-hidden="true">Workspace</p>
       <!-- Main navigation -->
@@ -234,7 +235,7 @@
                 <div id="operator-run-summary"></div>
               </article>
               <article class="panel">
-                <div class="panel-heading"><div><p class="eyebrow">EDITORIAL PLAN</p><h2>What Lumen decided to make</h2></div></div>
+                <div class="panel-heading"><div><p class="eyebrow">EDITORIAL PLAN</p><h2>What Video Studio decided to make</h2></div></div>
                 <div id="operator-plan" class="plan-list"></div>
               </article>
             </div>
@@ -259,13 +260,14 @@
         <div class="qc-grid">
           <div class="qc-wizard-header">
             <div class="qc-wizard-heading">
-              <span class="qc-wizard-progress" data-qc-wizard-progress aria-live="polite">Step 1 of 5</span>
+              <span class="qc-wizard-progress" data-qc-wizard-progress aria-live="polite">Step 1 of 4</span>
               <h2 data-qc-wizard-title>Add video</h2>
             </div>
             <div class="qc-wizard-actions">
-              <div class="qc-wizard-meter" role="progressbar" aria-label="Clip creation progress" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1"><span data-qc-wizard-fill></span></div>
+              <div class="qc-wizard-meter" role="progressbar" aria-label="Clip creation progress" aria-valuemin="1" aria-valuemax="4" aria-valuenow="1"><span data-qc-wizard-fill></span></div>
               <button type="button" class="button secondary small" data-qc-wizard-back disabled>← Back</button>
               <button type="button" class="button primary small" data-qc-wizard-next disabled>Next →</button>
+              <button id="qc-render" type="button" class="button primary small hidden">Make clip</button>
             </div>
           </div>
           <div class="qc-step-column">
@@ -342,14 +344,6 @@
                 <label class="qc-check"><input id="qc-safe-toggle" type="checkbox">Safe zone</label>
               </details>
             </article>
-          </div>
-          <article class="panel qc-preview-panel">
-            <div class="qc-stage"><canvas id="qc-canvas" width="540" height="960" tabindex="0" aria-label="Preview of the vertical clip. Drag to draw the score box when score-box selection is on."></canvas><div class="qc-safe hidden" aria-hidden="true"><i></i><i></i></div><p id="qc-empty"></p></div>
-            <video id="qc-video" playsinline preload="auto"></video>
-            <div class="qc-transport"><button id="qc-play" type="button" class="button secondary small">Play</button><span id="qc-time" class="qc-time">00:00.0 / 00:00.0</span></div>
-            <canvas id="qc-wave" class="qc-wave hidden" width="600" height="72" aria-label="Loudness over the whole video. Click to jump."></canvas>
-          </article>
-          <div class="qc-tools-column">
             <article class="panel qc-step-panel qc-style-panel" data-clip-step="4">
               <h3><b>4</b> Edit</h3>
               <div class="qc-layouts">
@@ -399,16 +393,19 @@
                   <div id="qc-cuts" class="qc-cuts"></div>
                 </div>
               </div>
-            </article>
-            <article class="panel qc-step-panel qc-export-panel" data-clip-step="5">
-              <h3><b>5</b> Finish</h3>
               <div id="qc-campaign-finish"></div>
-              <button id="qc-render" type="button" class="button primary">Add a video first</button>
               <div id="qc-render-progress" class="qc-progress hidden"><i id="qc-render-bar"></i></div>
+              <p id="qc-render-error" class="meta-line danger-text hidden" role="alert"></p>
               <div id="qc-clips" class="qc-list"></div>
               <div id="qc-campaign-postfinish"></div>
             </article>
           </div>
+          <article class="panel qc-preview-panel">
+            <div class="qc-stage"><canvas id="qc-canvas" width="540" height="960" tabindex="0" aria-label="Preview of the vertical clip. Drag to draw the score box when score-box selection is on."></canvas><div class="qc-safe hidden" aria-hidden="true"><i></i><i></i></div><p id="qc-empty"></p></div>
+            <video id="qc-video" playsinline preload="auto"></video>
+            <div class="qc-transport"><button id="qc-play" type="button" class="button secondary small">Play</button><span id="qc-time" class="qc-time">00:00.0 / 00:00.0</span></div>
+            <canvas id="qc-wave" class="qc-wave hidden" width="600" height="72" aria-label="Loudness over the whole video. Click to jump."></canvas>
+          </article>
         </div>
       </section>
 
@@ -492,7 +489,7 @@
           </form>
           <div id="campaign-tracker-list" class="campaign-tracker-list"></div>
         </article>
-        <article id="campaign-compliance-panel" class="panel campaign-compliance-panel hidden"><div class="panel-heading"><div><p class="eyebrow">STEP 5 · EXPORT CHECKS</p><h2>Review and export</h2><p>All checks must pass before the three platform exports are created.</p></div><span id="campaign-compliance-status" class="status warning">Not checked</span></div><label id="campaign-output-picker" class="hidden"><span>Rendered clip</span><select id="campaign-output-select" aria-label="Rendered campaign clip"></select></label><div id="campaign-compliance-checks" class="campaign-compliance-checks"></div><button id="campaign-export-button" type="button" class="button primary hidden">Export package</button><div id="campaign-export-files" class="campaign-export-files hidden"></div></article>
+        <article id="campaign-compliance-panel" class="panel campaign-compliance-panel hidden"><div class="panel-heading"><div><p class="eyebrow">STEP 4 · EXPORT CHECKS</p><h2>Review and export</h2><p>All checks must pass before the three platform exports are created.</p></div><span id="campaign-compliance-status" class="status warning">Not checked</span></div><label id="campaign-output-picker" class="hidden"><span>Rendered clip</span><select id="campaign-output-select" aria-label="Rendered campaign clip"></select></label><div id="campaign-compliance-checks" class="campaign-compliance-checks"></div><button id="campaign-export-button" type="button" class="button primary hidden">Export package</button><div id="campaign-export-files" class="campaign-export-files hidden"></div></article>
       </section>
 
       <!-- ============================================================
@@ -742,5 +739,6 @@
   <script src="/enhance.js" defer></script>
   <script src="/clip-geometry.js" defer></script>
   <script src="/clip-room.js" defer></script>
+  <script src="/studio.js" defer></script>
 </body>
 </html>

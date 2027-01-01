@@ -43,7 +43,7 @@
     window.switchView = function (view) {
       if (!VIEW_META[view]) return baseSwitchView(view);
       baseSwitchView(view);
-      document.title = `${VIEW_META[view][2]} · Lumen`;
+      document.title = `${VIEW_META[view][2]} · Video Studio`;
       const section = $(`#${view}-view`);
       if (section) {
         delete section.dataset.viewEnter;
@@ -102,7 +102,7 @@
         <kbd>esc</kbd>
       </div>
       <div class="cmdk-list" role="listbox" aria-label="Commands"></div>
-      <div class="cmdk-foot"><span><kbd>↑</kbd><kbd>↓</kbd> navigate</span><span><kbd>↵</kbd> run</span><span class="cmdk-brand">Lumen console</span></div>
+      <div class="cmdk-foot"><span><kbd>↑</kbd><kbd>↓</kbd> navigate</span><span><kbd>↵</kbd> run</span><span class="cmdk-brand">Video Studio</span></div>
     </div>`;
   document.body.appendChild(palette);
   const listEl = palette.querySelector('.cmdk-list');

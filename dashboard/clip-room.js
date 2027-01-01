@@ -89,6 +89,16 @@
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
   const round1 = value => Math.round(value * 10) / 10;
   const fail = error => showToast(error.message || String(error), 'error');
+  const renderError = error => {
+    const message = error.message || String(error);
+    q('#qc-render-error').textContent = message;
+    q('#qc-render-error').classList.remove('hidden');
+    fail(error);
+  };
+  const clearRenderError = () => {
+    q('#qc-render-error').textContent = '';
+    q('#qc-render-error').classList.add('hidden');
+  };
   const sourceUrl = id => `/api/clips/sources/${encodeURIComponent(id)}`;
 
   function renderClipWizard() {
@@ -106,6 +116,7 @@
     const fill = q('[data-qc-wizard-fill]');
     const back = q('[data-qc-wizard-back]');
     const next = q('[data-qc-wizard-next]');
+    const render = q('#qc-render');
     if (progress) {
       progress.textContent = `Step ${index + 1} of ${wizardSteps.length}`;
       progress.setAttribute('aria-label', `${title}, step ${index + 1} of ${wizardSteps.length}`);
@@ -118,8 +129,13 @@
     if (fill) fill.style.width = `${((index + 1) / wizardSteps.length) * 100}%`;
     if (back) back.disabled = index === 0;
     if (next) {
+      const finalStep = index === wizardSteps.length - 1;
       next.disabled = !canAdvance(index);
-      next.classList.toggle('hidden', index === wizardSteps.length - 1);
+      next.classList.toggle('hidden', finalStep);
+    }
+    if (render) {
+      render.classList.toggle('hidden', index !== wizardSteps.length - 1);
+      render.disabled = !state.source || state.busy || state.transcribing;
     }
   }
 
@@ -211,7 +227,7 @@
       if (state.source) setTrim(state.start, state.length);
     }
     q('#qc-delete').disabled = !state.source || Boolean(state.source.campaignId);
-    q('#qc-render').textContent = campaign ? 'Render campaign clip' : state.source ? 'Make clip' : 'Add a video first';
+    q('#qc-render').textContent = 'Make clip';
   }
 
   function settings() {
@@ -489,7 +505,8 @@
       video.removeAttribute('src');
       video.load();
     }
-    for (const id of ['#qc-analyze', '#qc-scene-analyze', '#qc-speech-analyze', '#qc-play', '#qc-render', '#qc-here', '#qc-end-here', '#qc-auto-caption', '#qc-find-cuts', '#qc-follow-face']) q(id).disabled = !source;
+    for (const id of ['#qc-analyze', '#qc-scene-analyze', '#qc-speech-analyze', '#qc-play', '#qc-here', '#qc-end-here', '#qc-auto-caption', '#qc-find-cuts', '#qc-follow-face']) q(id).disabled = !source;
+    q('#qc-render').disabled = !source || state.busy || state.transcribing;
     q('#qc-delete').disabled = !source || Boolean(source.campaignId);
     q('#qc-speech-status').textContent = '';
     q('#qc-speech-status').classList.remove('danger-text');
@@ -500,7 +517,7 @@
     q('#qc-score-detect').disabled = !source || !state.scoreBox;
     q('#qc-score-mode').setAttribute('aria-pressed', 'false');
     q('#qc-score-status').textContent = state.scoreBox ? 'Score box selected. You can draw it again or find changes.' : 'No score box selected.';
-    q('#qc-render').textContent = state.mode === 'campaign' ? 'Render campaign clip' : source ? 'Make clip' : 'Add a video first';
+    q('#qc-render').textContent = 'Make clip';
     syncTrim();
     renderSuggestions();
     renderCaptions();
@@ -1120,6 +1137,7 @@
     if (!source || state.busy || state.transcribing) return;
     const lost = captionReach().outside.length;
     if (lost && !confirm(`${lost} caption line(s) are outside this clip and won't appear. Make the clip anyway?`)) return;
+    clearRenderError();
     if (state.mode === 'campaign') return renderCampaignClip(source);
     await followRender(async () => {
       const { job } = await api(`${sourceUrl(source.id)}/render`, { method: 'POST', body: JSON.stringify({ ...settings(), start: state.start, duration: state.length }) });
@@ -1133,9 +1151,9 @@
     const preview = q('#campaign-caption-preview');
     const postCaption = preview?.dataset.campaignId === campaignId ? preview.dataset.postCaption : '';
     if (!source.campaignAssetId || source.campaignId !== campaignId) {
-      return fail(new Error('Choose an approved campaign video in step 2.'));
+      return renderError(new Error('Choose an approved campaign video in step 2.'));
     }
-    if (!postCaption) return fail(new Error('Check the campaign post caption before rendering.'));
+    if (!postCaption) return renderError(new Error('Check the campaign post caption before rendering.'));
     state.busy = true;
     const button = q('#qc-render');
     const bar = q('#qc-render-bar');
@@ -1160,11 +1178,11 @@
       bar.style.width = '100%';
       showToast('Campaign clip rendered. Compliance review is complete.');
     } catch (error) {
-      fail(error);
+      renderError(error);
     } finally {
       state.busy = false;
-      button.disabled = !state.source;
-      button.textContent = 'Render campaign clip';
+      button.disabled = !state.source || state.transcribing;
+      button.textContent = 'Make clip';
       bar.style.width = '0';
       q('#qc-render-progress').classList.add('hidden');
     }
@@ -1177,7 +1195,7 @@
     await followRender(async () => {
       try {
         const job = (await api(`/api/clips/jobs/${encodeURIComponent(id)}`)).job;
-        if (job) setClipWizardStep(wizardPanels.length - 1);
+        if (job) setClipWizardStep(wizardSteps.length - 1);
         return job;
       } catch (_error) {
         remember('job', null); // the app was restarted, so the job is gone
@@ -1208,11 +1226,11 @@
       showToast('Clip ready. Download it below.');
       await loadSources();
     } catch (error) {
-      fail(error);
+      renderError(error);
     } finally {
       state.busy = false;
-      button.disabled = !state.source;
-      button.textContent = state.source ? 'Make clip' : 'Add a video first';
+      button.disabled = !state.source || state.transcribing;
+      button.textContent = 'Make clip';
       q('#qc-auto-caption').disabled = !state.source;
       bar.style.width = '0';
       q('#qc-render-progress').classList.add('hidden');

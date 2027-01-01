@@ -166,7 +166,7 @@ function renderDashboard() {
   const scheduled = state.schedule.filter(item => item.status === 'scheduled');
   const actionableJobs = state.jobs.filter(job => ['queued', 'running', 'failed', 'interrupted'].includes(job.status));
 
-  $('#brand-name').textContent = 'Lumen';
+  $('#brand-name').textContent = 'Video Studio';
   $('#setup-banner').classList.toggle('hidden', !state.system.setupRequired);
   const automationPaused = state.system.automationPaused || state.system.setupRequired;
   $('#system-label').textContent = automationPaused ? 'Automation: Paused' : 'Automation: On';
@@ -707,7 +707,7 @@ function renderLearning(learning = {}) {
           ${item.status !== 'rejected' ? `<button class="text-button" data-learning-action="reject" data-learning-id="${escapeHTML(item.id)}">Reject</button>` : ''}
         </span>
       </div>
-    </article>`).join('') : empty('No recommendation yet. Lumen needs at least two real, sufficiently exposed measurements.');
+    </article>`).join('') : empty('No recommendation yet. Video Studio needs at least two real, sufficiently exposed measurements.');
 }
 
 function renderRetention(retention = {}) {
@@ -809,7 +809,7 @@ function renderActivation(activation = {}) {
   if (milestones.firstRealVideo?.achieved) {
     container.insertAdjacentHTML('beforeend', `
       <div class="activation-share">
-        <span>Made something real with Lumen?</span>
+        <span>Made something real with Video Studio?</span>
         <a class="button secondary small" href="https://github.com/darkzOGx/youtube-automation-agent/discussions/new?category=show-and-tell" target="_blank" rel="noreferrer">Share what you built</a>
       </div>`);
   }
@@ -995,7 +995,7 @@ function switchView(view) {
   const viewMeta = {
     overview: ['HOME', 'Home'],
     operator: ['CREATE', 'Create'],
-    clip: ['CLIP TO SHORTS', 'Turn a long video into a Short.'],
+    clip: ['CLIP TO SHORTS', 'Clip'],
     campaign: ['CLIP TO SHORTS', 'Campaign mode adds caption and export checks.'],
     templates: ['TEMPLATE MAKER', 'Repeatable formats, coming soon.'],
     pipeline: ['LIBRARY', 'Library'],
