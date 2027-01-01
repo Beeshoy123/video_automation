@@ -173,7 +173,7 @@ test('campaign score-change analysis validates the box and uses stable shared de
   assertValidWindows(analysis.proposals, 60);
 });
 
-test('campaign renders through the shared engine and keeps post captions separate from video subtitles', async t => {
+test('campaign renderer shares the engine, burns a default #ad banner, and blocks noncompliant exports', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'campaign-engine-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   let renderedFilter = '';
@@ -246,6 +246,16 @@ test('campaign renders through the shared engine and keeps post captions separat
   assert.match(renderedAss, /\\pos\(540,576\)/);
   const checks = await local.complianceChecks(campaign, result);
   assert.deepEqual(checks.filter(check => !check.passed).map(check => check.id), []);
+
+  const defaultBannerResult = await local.renderClip('demo', {
+    assetId: asset.id,
+    startSeconds: 0,
+    duration: 20,
+    postCaption,
+    settings: { banner: '' }
+  });
+  assert.equal(defaultBannerResult.banner, '#ad');
+  assert.match(renderedAss, /#AD/);
 
   const manifestPath = path.resolve(root, result.outputPath) + '.json';
   const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
