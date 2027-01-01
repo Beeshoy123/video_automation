@@ -61,6 +61,7 @@ function parseHeatmap(value) {
 function friendlyError(errors) {
   const line = errors.split('\n').filter(text => text.startsWith('ERROR:')).at(-1) || errors.trim().split('\n').at(-1) || '';
   if (/no such option/i.test(errors)) return 'Your yt-dlp is too old. Update it with "winget upgrade yt-dlp.yt-dlp".';
+  if (/not a bot/i.test(line)) return "YouTube is blocking this server's download. Download the video yourself and upload the file.";
   if (/private video|\bsign in\b|\blog ?in\b|members[- ]only|\bage[- ]restricted\b|confirm your age/i.test(line)) return 'YouTube wants a sign-in for this video (private, members-only or age-restricted). Download it yourself and upload the file.';
   return `YouTube download failed: ${line.replace(/^ERROR:\s*/, '').slice(0, 220) || 'unknown error'}. Updating yt-dlp often fixes this.`;
 }
@@ -112,3 +113,4 @@ function download(url, folder, { command, onProgress, timeoutMs = TIMEOUT_MS, ..
 }
 
 module.exports = { youtubeUrl, downloadArgs, parseHeatmap, friendlyError, download };
+

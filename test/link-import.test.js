@@ -53,6 +53,13 @@ test('only real sign-in problems ask for a sign-in', () => {
   ]) assert.match(friendlyError(`ERROR: [youtube] x: ${reason}`), /download failed/, reason);
 });
 
+test('YouTube bot challenges ask you to download and upload the video', () => {
+  assert.equal(
+    friendlyError('ERROR: [youtube] x: Sign in to confirm you’re not a bot.'),
+    "YouTube is blocking this server's download. Download the video yourself and upload the file."
+  );
+});
+
 // A stand-in downloader, so the tests never touch the network.
 function fakeDownloader(dir, body) {
   const script = path.join(dir, 'fake-yt-dlp.js');
