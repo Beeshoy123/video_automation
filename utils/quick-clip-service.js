@@ -14,6 +14,8 @@ const localTranscription = require('./clip-engine/transcription');
 const tighten = require('./clip-engine/tighten');
 const { findSceneMoments } = require('./clip-engine/scene-finding');
 const { findScoreMoments } = require('./clip-engine/scoreboard-finding');
+const speechFinding = require('./clip-engine/speech-finding');
+const { AITextService } = require('./ai-text-service');
 
 const EXTENSIONS = ['.mp4', '.mov', '.m4v', '.webm'];
 const SOURCE_ID = /^src_[0-9a-f]{32}$/;
@@ -35,6 +37,7 @@ class QuickClipService {
     this.whisperCommand = options.whisperCommand;
     this.whisperModelPath = options.whisperModelPath;
     this.db = options.db || null;
+    this.aiTextService = options.aiTextService || null;
   }
 
   ffmpegPath() {
@@ -228,6 +231,49 @@ class QuickClipService {
     };
   }
 
+  getAITextService() {
+    if (!this.aiTextService) this.aiTextService = new AITextService();
+    return this.aiTextService;
+  }
+
+  async assertSpeechMomentsReady(sourceId) {
+    const source = await this.getSource(sourceId);
+    if (!source.hasAudio) throw invalid('This video has no audio to find speech moments from.', 422);
+    if (!this.getAITextService().isAvailable()) {
+      throw invalid('No AI text provider configured. Add an AI key before finding speech moments.', 503);
+    }
+    return source;
+  }
+
+  async findSpeechMoments(sourceId, { clipSeconds = 30, onProgress } = {}) {
+    const source = await this.assertSpeechMomentsReady(sourceId);
+    const sourcePath = path.join(this.folder(sourceId), source.file);
+    const suggestions = await speechFinding.findSpeechMoments({
+      sourcePath,
+      sourceDuration: source.duration,
+      transcriptPath: path.join(this.folder(sourceId), 'speech-transcript.json'),
+      clipSeconds,
+      aiTextService: this.getAITextService(),
+      transcribe: ({ start, duration, language }) => localTranscription.transcribe({
+        sourcePath,
+        start,
+        duration,
+        ffmpegPath: this.ffmpegPath(),
+        modelPath: this.whisperModelPath,
+        command: this.whisperCommand,
+        language,
+        run: args => this.run(args)
+      }),
+      onProgress
+    });
+    const withThumbnails = await this.addThumbnails(source, suggestions, sourcePath);
+    return {
+      suggestions: withThumbnails,
+      method: 'speech',
+      note: withThumbnails.length ? null : 'No suitable speech moments were found. Try a different clip length.'
+    };
+  }
+
   async findSceneSuggestions(source, maxClips) {
     if (!this.db?.getPipelineOverview || !this.db?.getProductionBundle) return null;
     const sourceName = path.basename(source.name).toLowerCase();
@@ -296,13 +342,29 @@ class QuickClipService {
     const cuts = (Array.isArray(input.cuts) ? input.cuts : []).slice(0, 200)
       .map(cut => ({ start: Number(cut?.start), end: Number(cut?.end), kind: cut?.kind === 'filler' ? 'filler' : 'pause' }))
       .filter(cut => Number.isFinite(cut.start) && Number.isFinite(cut.end) && cut.end > cut.start);
+    const layout = framing.LAYOUTS.includes(input.layout) ? input.layout : 'fill';
+    let faceKeyframes;
+    if (input.faceKeyframes !== undefined) {
+      if (!Array.isArray(input.faceKeyframes) || input.faceKeyframes.length > 40) throw invalid('Face-follow data must contain at most 40 keyframes');
+      faceKeyframes = input.faceKeyframes.map(keyframe => ({
+        time: keyframe?.time,
+        panX: keyframe?.panX
+      }));
+      if (faceKeyframes.some((keyframe, index) =>
+        !Number.isFinite(keyframe.time) || keyframe.time < 0 || keyframe.time > duration ||
+        !Number.isFinite(keyframe.panX) || keyframe.panX < 0 || keyframe.panX > 100 ||
+        (index > 0 && keyframe.time <= faceKeyframes[index - 1].time))) {
+        throw invalid('Face-follow keyframes must have increasing clip times and a focus between 0 and 100');
+      }
+      if (faceKeyframes.length && layout !== 'fill') throw invalid('Face follow is only available with the Fill layout');
+    }
     const removed = framing.mergeCuts(cuts, start, duration).reduce((total, cut) => total + cut.end - cut.start, 0);
     if (removed && duration - removed < 2) throw invalid('These cuts would remove almost the whole clip. Untick some of them.');
     return {
       start,
       duration,
       cuts,
-      layout: framing.LAYOUTS.includes(input.layout) ? input.layout : 'fill',
+      layout,
       panX: clamp(input.panX, 0, 100, 50),
       zoom: clamp(input.zoom, 1, 2, 1),
       banner: String(input.banner || '').slice(0, 80),
@@ -311,7 +373,8 @@ class QuickClipService {
       captions,
       captionStyle: CAPTION_STYLES.includes(input.captionStyle) ? input.captionStyle : 'pop',
       captionSize: clamp(input.captionSize, 40, 110, 68),
-      captionY: clamp(input.captionY, 20, 88, 74)
+      captionY: clamp(input.captionY, 20, 88, 74),
+      ...(faceKeyframes && { faceKeyframes })
     };
   }
 

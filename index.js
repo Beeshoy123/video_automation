@@ -37,6 +37,7 @@ const { migrateConfig, buildConfig } = require('./utils/config-schema');
 const { registerOperatorRoutes } = require('./routes/operator-routes');
 const { registerClipRoutes } = require('./routes/clip-routes');
 const { QuickClipService } = require('./utils/quick-clip-service');
+const { AITextService } = require('./utils/ai-text-service');
 const { catchAsyncErrors } = require('./utils/async-routes');
 const musicLibrary = require('./utils/music-library');
 const mediaLibrary = require('./utils/media-library');
@@ -107,6 +108,15 @@ class YouTubeAutomationAgent {
       this.credentials = new CredentialManager();
       this.localOnlyMode = process.env.LOCAL_ONLY_MODE === 'true';
       const credentialsValid = await this.credentials.validateAll();
+      const clipCredentials = this.credentials.credentials;
+      this.quickClips.aiTextService = new AITextService({
+        ...clipCredentials,
+        aiProvider: clipCredentials.aiProvider || (clipCredentials.openai?.apiKey && {
+          provider: 'openai',
+          apiKey: clipCredentials.openai.apiKey,
+          model: clipCredentials.openai.model
+        })
+      });
       this.readiness = new ProductionReadinessService(this.db, this.credentials);
       
       if (!credentialsValid) {
@@ -258,6 +268,7 @@ class YouTubeAutomationAgent {
     });
     this.app.use('/assets', express.static(path.join(__dirname, 'assets')));
     this.app.use('/fonts', express.static(path.join(__dirname, 'dashboard', 'fonts')));
+    this.app.use('/mediapipe', express.static(path.join(__dirname, 'node_modules', '@mediapipe', 'tasks-vision')));
     this.app.use(express.static(path.join(__dirname, 'dashboard')));
 
     if (!process.env.API_KEY) {

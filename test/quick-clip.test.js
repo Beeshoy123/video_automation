@@ -16,6 +16,7 @@ const { findSceneMoments } = require('../utils/clip-engine/scene-finding');
 const { findReplayedMoments } = require('../utils/clip-engine/finding');
 const { parseWhisperOutput, parseSilences, transcribe } = require('../utils/clip-engine/transcription');
 const { mergeCuts, tightenCaptions } = require('../utils/clip-engine/framing');
+const clipRendering = require('../utils/clip-engine/rendering');
 const { pauseCuts, fillerCuts } = require('../utils/clip-engine/tighten');
 const { runFFmpeg } = require('../utils/ffmpeg');
 
@@ -30,6 +31,78 @@ test('9:16 framing fills, fits and pans', () => {
   assert.equal(fit.width, 1080);
   assert.ok(fit.height < 1920 && fit.padY > 0);
   assert.equal(fit.canPan, false);
+});
+
+test('face-follow pan interpolates and cut times collapse onto the kept timeline', () => {
+  const keyframes = [{ time: 0, panX: 10 }, { time: 4, panX: 90 }];
+  assert.equal(geometry.interpolatePanX(keyframes, -1), 10);
+  assert.equal(geometry.interpolatePanX(keyframes, 2), 50);
+  assert.equal(geometry.interpolatePanX(keyframes, 8), 90);
+  assert.deepEqual(geometry.remapPanKeyframes([
+    { time: 0, panX: 10 }, { time: 2, panX: 30 }, { time: 3, panX: 50 }, { time: 5, panX: 90 }
+  ], 10, [{ start: 12, end: 14 }]), [
+    { time: 0, panX: 10 }, { time: 2, panX: 50 }, { time: 3, panX: 90 }
+  ]);
+});
+
+test('face-follow settings validate keyframes and FFmpeg uses a flat time-based crop expression', () => {
+  const quickClips = new QuickClipService(os.tmpdir());
+  const source = { duration: 30 };
+  const valid = quickClips.cleanSettings(source, {
+    start: 0, duration: 10, faceKeyframes: [{ time: 0, panX: 20 }, { time: 8, panX: 80 }]
+  });
+  assert.deepEqual(valid.faceKeyframes, [{ time: 0, panX: 20 }, { time: 8, panX: 80 }]);
+  assert.throws(() => quickClips.cleanSettings(source, {
+    start: 0, duration: 10, faceKeyframes: [{ time: 2, panX: 20 }, { time: 1, panX: 80 }]
+  }), /increasing clip times/);
+  assert.throws(() => quickClips.cleanSettings(source, {
+    start: 0, duration: 10, layout: 'fit', faceKeyframes: [{ time: 0, panX: 20 }]
+  }), /Fill layout/);
+  assert.throws(() => quickClips.cleanSettings(source, {
+    start: 0, duration: 10, faceKeyframes: Array.from({ length: 41 }, (_unused, time) => ({ time, panX: 50 }))
+  }), /at most 40/);
+  assert.throws(() => quickClips.cleanSettings(source, {
+    start: 0, duration: 10, faceKeyframes: [{ time: 0, panX: 101 }]
+  }), /between 0 and 100/);
+
+  const filter = clipRendering.buildFilter({ width: 1280, height: 720 }, {
+    layout: 'fill', zoom: 1, panX: 50, faceKeyframes: [{ time: 0, panX: 20 }, { time: 2, panX: 80 }],
+    duration: 5, progressBar: false, captions: [], captionStyle: 'outline', captionSize: 68, captionY: 74
+  }, { assFile: 'captions.ass', fontsDir: 'fonts' });
+  assert.match(filter, /clip\(\(t-0\.000\)\/2\.000\\,0\\,1\)/);
+  assert.doesNotMatch(filter, /if\(/);
+});
+
+test('FFmpeg renders a clip with moving face-follow keyframes', async t => {
+  const directory = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'face-follow-render-'));
+  try {
+    try {
+      execFileSync(ffmpeg, ['-version'], { stdio: 'ignore' });
+    } catch (_error) {
+      t.skip('FFmpeg is not installed');
+      return;
+    }
+    execFileSync(ffmpeg, [
+      '-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30',
+      '-t', '5', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', path.join(directory, 'source.mp4')
+    ], { stdio: 'ignore' });
+    const result = await clipRendering.renderClip({
+      sourceId: 'src_face_follow',
+      source: { file: 'source.mp4', width: 1280, height: 720, hasAudio: false },
+      settings: {
+        start: 0, duration: 5, cuts: [], layout: 'fill', zoom: 1, panX: 50,
+        faceKeyframes: [{ time: 0, panX: 15 }, { time: 2.5, panX: 85 }, { time: 5, panX: 40 }],
+        banner: '', watermark: '', progressBar: false, captions: [],
+        captionStyle: 'outline', captionSize: 68, captionY: 74
+      },
+      folder: directory,
+      fontsDir: path.join(__dirname, '..', 'dashboard', 'fonts'),
+      run: (args, options) => runFFmpeg(args, { ...options, ffmpegPath: ffmpeg })
+    });
+    assert.ok(fs.existsSync(path.join(directory, result.file)));
+  } finally {
+    await fs.promises.rm(directory, { recursive: true, force: true });
+  }
 });
 
 test('loud moments do not overlap and skip silence', () => {

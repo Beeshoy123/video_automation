@@ -10,6 +10,7 @@ function registerClipRoutes({ app, quickClips, requireAPIKey }) {
   const jobs = new Map();
   // One render at a time keeps the computer usable.
   const renders = new TaskManager({ maxConcurrent: 1, maxQueued: 20 });
+  const speechFinds = new TaskManager({ maxConcurrent: 1, maxQueued: 10 });
   // Downloads queue separately so a slow link never blocks a render.
   const imports = new TaskManager({ maxConcurrent: 1, maxQueued: 3 });
   const track = job => {
@@ -65,6 +66,33 @@ function registerClipRoutes({ app, quickClips, requireAPIKey }) {
       ? await quickClips.analyzeScoreboard(req.params.sourceId, req.body || {})
       : await quickClips.analyze(req.params.sourceId, req.body || {});
     res.json({ success: true, ...result });
+  }));
+
+  app.post('/api/clips/sources/:sourceId/speech-moments', protect, handle(async (req, res) => {
+    const { sourceId } = req.params;
+    const clipSeconds = Number(req.body?.clipSeconds ?? 30);
+    if (!Number.isFinite(clipSeconds) || clipSeconds < 5 || clipSeconds > 60) {
+      return fail(res, Object.assign(new Error('Choose a clip length from 5 to 60 seconds.'), { status: 400 }));
+    }
+    await quickClips.assertSpeechMomentsReady(sourceId);
+    if (!speechFinds.canAccept()) {
+      return fail(res, Object.assign(new Error('Too many speech searches are waiting. Try again shortly.'), { status: 429 }));
+    }
+    const job = { id: `clipjob_${crypto.randomUUID()}`, sourceId, status: 'queued', stage: 'queued', progress: 0 };
+    const task = speechFinds.submit(job.id, () => {
+      job.status = 'transcribing';
+      job.stage = 'transcribing';
+      return quickClips.findSpeechMoments(sourceId, {
+        clipSeconds,
+        onProgress: progress => Object.assign(job, progress, { status: progress.stage })
+      });
+    });
+    track(job);
+    task.then(
+      result => Object.assign(job, { status: 'done', stage: 'complete', progress: 100, result }),
+      error => Object.assign(job, { status: 'failed', error: error.message })
+    );
+    return res.status(202).json({ success: true, job });
   }));
 
   app.post('/api/clips/sources/:sourceId/transcribe', protect, handle(async (req, res) => {

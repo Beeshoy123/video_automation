@@ -79,6 +79,34 @@
   // Where a source time lands once the merged cuts before it are gone.
   const keptTime = (time, merged) => merged.reduce((result, cut) => result - Math.max(0, Math.min(time, cut.end) - cut.start), time);
 
+  function interpolatePanX(keyframes, time, fallback = 50) {
+    if (!Array.isArray(keyframes) || !keyframes.length || !Number.isFinite(time)) return fallback;
+    if (time <= keyframes[0].time) return keyframes[0].panX;
+    for (let index = 1; index < keyframes.length; index += 1) {
+      const previous = keyframes[index - 1];
+      const next = keyframes[index];
+      if (time <= next.time) {
+        const progress = (time - previous.time) / (next.time - previous.time);
+        return previous.panX + (next.panX - previous.panX) * progress;
+      }
+    }
+    return keyframes[keyframes.length - 1].panX;
+  }
+
+  function remapPanKeyframes(keyframes, clipStart, merged) {
+    const mapped = keyframes.map(({ time, panX }) => ({
+      time: Math.max(0, keptTime(clipStart + time, merged) - clipStart),
+      panX
+    }));
+    const result = [];
+    for (const keyframe of mapped) {
+      const previous = result[result.length - 1];
+      if (previous && Math.abs(previous.time - keyframe.time) < 0.001) previous.panX = keyframe.panX;
+      else result.push(keyframe);
+    }
+    return result;
+  }
+
   // Takes a cut "um" out of the caption text too.
   function dropCutFillers(captions, cuts) {
     const fillers = (cuts || []).filter(cut => cut.kind === 'filler');
@@ -106,7 +134,7 @@
     });
   }
 
-  const api = { OUTPUT_WIDTH, OUTPUT_HEIGHT, LAYOUTS, FONTS, RIGHT_TO_LEFT, fontFor, frame, wordBounds, isFiller, mergeCuts, keptTime, dropCutFillers, tightenCaptions };
+  const api = { OUTPUT_WIDTH, OUTPUT_HEIGHT, LAYOUTS, FONTS, RIGHT_TO_LEFT, fontFor, frame, wordBounds, isFiller, mergeCuts, keptTime, interpolatePanX, remapPanKeyframes, dropCutFillers, tightenCaptions };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else target.clipGeometry = api;
 })(typeof window !== 'undefined' ? window : this);

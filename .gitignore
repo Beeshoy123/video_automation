@@ -92,3 +92,4 @@ data/thumbnails/
 data/clips/
 data/campaigns/*/
 !data/campaigns/campaigns.json
+dashboard/models/face_detector.tflite

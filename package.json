@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
+    "setup:face-follow": "node scripts/download-face-detector-model.js",
     "generate": "node scripts/generate.js",
     "setup": "node setup.js",
     "walkthrough": "node walkthrough.js",
@@ -25,6 +26,7 @@
   "dependencies": {
     "@google-cloud/local-auth": "^3.0.0",
     "@google/genai": "^2.9.0",
+    "@mediapipe/tasks-vision": "1.5.0",
     "axios": "^1.7.0",
     "chalk": "^4.1.2",
     "dotenv": "^16.3.1",

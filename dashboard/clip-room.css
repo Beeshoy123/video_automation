@@ -50,7 +50,6 @@
 
 @media (max-width: 1250px) {
   .qc-grid { grid-template-columns: minmax(0, 1fr) minmax(270px, 320px); }
-  .qc-grid > div:last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 700px) {
   .qc-grid { grid-template-columns: minmax(0, 1fr); }
@@ -79,11 +78,22 @@ body[data-room="clip"] #clip-view[data-view-enter] > * {
 }
 
 .qc-grid {
-  grid-template-columns: minmax(0, .95fr) minmax(190px, .72fr) minmax(0, 1.15fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(210px, .85fr);
   gap: 12px; align-items: start;
 }
 .qc-grid .panel { padding: 12px; gap: 8px; align-content: start; }
-.qc-step-column, .qc-tools-column { display: grid; gap: 12px; min-width: 0; }
+.qc-step-column, .qc-tools-column { display: contents; }
+.qc-wizard-header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 16px; min-width: 0; padding: 4px 2px 8px; }
+.qc-wizard-heading { display: grid; gap: 4px; min-width: 0; }
+.qc-wizard-progress { color: var(--green); font: 11px var(--font-mono); }
+.qc-wizard-heading h2 { margin: 0; font-size: 20px; line-height: 1.2; }
+.qc-wizard-actions { display: grid; grid-template-columns: minmax(90px, 1fr) auto auto; align-items: center; gap: 8px; min-width: 280px; }
+.qc-wizard-meter { height: 5px; overflow: hidden; border-radius: 999px; background: var(--surface-inset); }
+.qc-wizard-meter span { display: block; width: 20%; height: 100%; border-radius: inherit; background: var(--green); transition: width .2s ease; }
+.qc-step-hidden { display: none !important; }
+.qc-step-panel { grid-column: 1; }
+.qc-step-panel > h3 { display: none; }
+.qc-preview-panel { grid-column: 2; grid-row: 2; order: 1; position: sticky; top: 12px; }
 .qc-grid h3 { font-size: 13px; }
 .qc-grid h3 b { flex: 0 0 22px; }
 .qc-grid label { min-width: 0; }
@@ -113,6 +123,9 @@ body[data-room="clip"] #clip-view[data-view-enter] > * {
 
 .qc-moment-panel > label { display: grid; gap: 6px; }
 .qc-moment-panel > .button { min-height: 40px; }
+.qc-speech-privacy { margin: -4px 0 0; font-size: 11px; }
+.qc-speech-status { margin: 0; }
+.qc-speech-status:empty { display: none; }
 .qc-trim-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .qc-trim-actions { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .qc-trim-actions .button { min-height: 36px; padding-inline: 8px; }
@@ -128,6 +141,9 @@ body[data-room="clip"] #clip-view[data-view-enter] > * {
 .qc-more-options > summary:hover { color: var(--text); }
 .qc-more-options > summary:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .qc-advanced-controls { display: grid; gap: 8px; }
+.qc-follow-controls { display: grid; gap: 8px; }
+.qc-follow-status { margin: 0; }
+.qc-follow-status:empty { display: none; }
 
 .qc-preview-panel { justify-items: center; }
 .qc-preview-panel .qc-stage { width: 100%; max-width: 210px; }
@@ -152,15 +168,16 @@ body[data-room="clip"] #clip-view[data-view-enter] > * {
 
 @media (max-width: 1250px) and (min-width: 701px) {
   .qc-grid { grid-template-columns: minmax(0, 1fr) minmax(220px, .8fr); }
-  .qc-grid > .qc-tools-column { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .qc-tools-column .qc-export-panel { grid-column: 1 / -1; }
+  .qc-wizard-actions { min-width: 260px; }
 }
 
 @media (max-width: 700px) {
   body[data-room="clip"] .topbar { flex-direction: column; align-items: flex-start; }
   body[data-room="clip"] #view-eyebrow { display: none; }
   .qc-grid { grid-template-columns: minmax(0, 1fr); }
-  .qc-grid > .qc-tools-column { grid-column: auto; grid-template-columns: minmax(0, 1fr); }
+  .qc-wizard-header { align-items: start; flex-direction: column; gap: 10px; }
+  .qc-wizard-actions { grid-template-columns: minmax(0, 1fr) auto auto; width: 100%; min-width: 0; }
+  .qc-preview-panel { grid-column: 1; grid-row: auto; position: static; }
   .qc-layouts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .qc-preview-panel .qc-stage { max-width: min(100%, 210px); }
 }

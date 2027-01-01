@@ -3,9 +3,19 @@ const fs = require('fs');
 const path = require('path');
 const framing = require('./framing');
 const { buildAss } = require('./captions');
+const geometry = require('../../dashboard/clip-geometry');
 
 function escapeFilterPath(value) {
   return String(value).replaceAll('\\', '/').replaceAll(':', '\\:').replaceAll("'", "\\'");
+}
+
+function panExpression(keyframes) {
+  const first = keyframes[0];
+  return `${first.panX}${keyframes.slice(1).map((keyframe, index) => {
+    const previous = keyframes[index];
+    const delta = keyframe.time - previous.time;
+    return `+(${keyframe.panX - previous.panX})*clip((t-${previous.time.toFixed(3)})/${delta.toFixed(3)}\\,0\\,1)`;
+  }).join('')}`;
 }
 
 function buildFilter(source, settings, { assFile, fontsDir, logoInput = false }) {
@@ -19,7 +29,10 @@ function buildFilter(source, settings, { assFile, fontsDir, logoInput = false })
       + `[bg][fg]overlay=(W-w)/2:${y}`;
   } else {
     const frame = framing.frame(source.width, source.height, settings);
-    const picture = `scale=${frame.width}:${frame.height},crop=${frame.cropWidth}:${frame.cropHeight}:${frame.cropX}:${frame.cropY}`;
+    const cropX = settings.layout === 'fill' && settings.faceKeyframes?.length
+      ? `'((in_w-out_w)*(${panExpression(settings.faceKeyframes)}/100))'`
+      : frame.cropX;
+    const picture = `scale=${frame.width}:${frame.height},crop=${frame.cropWidth}:${frame.cropHeight}:${cropX}:${frame.cropY}`;
     if (settings.layout === 'blur') {
       chain = '[0:v]split[back][front];'
         + '[back]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,gblur=sigma=11,colorchannelmixer=rr=0.55:gg=0.55:bb=0.55,scale=1080:1920[bg];'
@@ -77,7 +90,14 @@ async function renderClip({ sourceId, source, settings, folder, fontsDir, run, o
   const parts = keptParts(merged, settings.start, settings.duration);
   const length = merged.length ? Number(parts.reduce((total, [from, to]) => total + to - from, 0).toFixed(3)) : settings.duration;
   const output = merged.length
-    ? { ...settings, duration: length, captions: framing.tightenCaptions(settings.captions, settings.cuts, merged) }
+    ? {
+      ...settings,
+      duration: length,
+      captions: framing.tightenCaptions(settings.captions, settings.cuts, merged),
+      ...(settings.faceKeyframes?.length && {
+        faceKeyframes: geometry.remapPanKeyframes(settings.faceKeyframes, settings.start, merged)
+      })
+    }
     : settings;
   const hasAudio = merged.length > 0 && Boolean(source.hasAudio);
   await fs.promises.writeFile(path.join(folder, assFile), buildAss({ ...output, startSeconds: settings.start }));
@@ -129,4 +149,4 @@ async function frameThumbnail({ filePath, time, run }) {
   return `data:image/jpeg;base64,${Buffer.concat(chunks).toString('base64')}`;
 }
 
-module.exports = { buildFilter, removeLeftovers, renderClip, frameThumbnail };
+module.exports = { buildFilter, panExpression, removeLeftovers, renderClip, frameThumbnail };

@@ -12,10 +12,21 @@
   const canvas = q('#qc-canvas');
   const paint = canvas.getContext('2d');
   const wave = q('#qc-wave');
+  const faceVideo = document.createElement('video');
+  const faceSampleCanvas = document.createElement('canvas');
+  faceSampleCanvas.width = 12;
+  faceSampleCanvas.height = 8;
+  const faceSampleContext = faceSampleCanvas.getContext('2d', { willReadFrequently: true });
+  faceVideo.hidden = true;
+  faceVideo.muted = true;
+  faceVideo.playsInline = true;
+  faceVideo.preload = 'auto';
+  root.append(faceVideo);
 
   const MIN_SECONDS = 5;
   const MAX_SECONDS = 60;
-  const state = { sources: [], source: null, suggestions: [], waveform: [], scoreBox: null, scoreDraft: null, scoreBoxMode: false, scoreStart: null, start: 0, length: 30, layout: 'fill', captions: [], cuts: [], cutsFor: null, stopAt: null, localUrls: new Map(), busy: false, transcribing: false, transcription: 0, drawing: false, analysis: 0 };
+  const state = { sources: [], source: null, suggestions: [], waveform: [], scoreBox: null, scoreDraft: null, scoreBoxMode: false, scoreStart: null, start: 0, length: 30, layout: 'fill', captions: [], cuts: [], cutsFor: null, stopAt: null, localUrls: new Map(), busy: false, transcribing: false, transcription: 0, drawing: false, analysis: 0, speechBusy: false, speechRequest: 0, faceKeyframes: [], faceRequest: 0, faceBusy: false, faceVision: null };
+  const wizardPanels = Array.from(root.querySelectorAll('.qc-step-panel'));
 
   // ----- remembered work (this browser only) -----
   const STORE = 'clipRoom.v1';
@@ -56,6 +67,7 @@
 
   function showLayout() {
     root.querySelectorAll('[data-qc-layout]').forEach(item => item.classList.toggle('active', item.dataset.qcLayout === state.layout));
+    q('.qc-follow-controls').classList.toggle('hidden', state.layout !== 'fill');
   }
 
   function restoreStyle() {
@@ -78,7 +90,61 @@
   const fail = error => showToast(error.message || String(error), 'error');
   const sourceUrl = id => `/api/clips/sources/${encodeURIComponent(id)}`;
 
+  function renderClipWizard() {
+    if (!wizardPanels.length) return;
+    const savedIndex = Number(root.dataset.qcWizardStep || 0);
+    const index = clamp(Number.isFinite(savedIndex) ? savedIndex : 0, 0, wizardPanels.length - 1);
+    root.dataset.qcWizardStep = String(index);
+    wizardPanels.forEach((panel, panelIndex) => panel.classList.toggle('qc-step-hidden', panelIndex !== index));
+
+    const title = wizardPanels[index].querySelector('h3')?.textContent.trim().replace(/^\d+\s*/, '') || 'Clip';
+    const progress = q('[data-qc-wizard-progress]');
+    const titleNode = q('[data-qc-wizard-title]');
+    const meter = q('.qc-wizard-meter');
+    const fill = q('[data-qc-wizard-fill]');
+    const back = q('[data-qc-wizard-back]');
+    const next = q('[data-qc-wizard-next]');
+    if (progress) {
+      progress.textContent = `Step ${index + 1} of ${wizardPanels.length}`;
+      progress.setAttribute('aria-label', `${title}, step ${index + 1} of ${wizardPanels.length}`);
+    }
+    if (titleNode) titleNode.textContent = title;
+    if (meter) {
+      meter.setAttribute('aria-valuemax', String(wizardPanels.length));
+      meter.setAttribute('aria-valuenow', String(index + 1));
+    }
+    if (fill) fill.style.width = `${((index + 1) / wizardPanels.length) * 100}%`;
+    if (back) back.disabled = index === 0;
+    if (next) {
+      next.disabled = index === 0 && !state.source;
+      next.classList.toggle('hidden', index === wizardPanels.length - 1);
+    }
+  }
+
+  function setClipWizardStep(index) {
+    root.dataset.qcWizardStep = String(index);
+    renderClipWizard();
+  }
+
+  function moveClipWizard(delta) {
+    const currentIndex = Number(root.dataset.qcWizardStep || 0);
+    if (delta > 0 && currentIndex === 0 && !state.source) return;
+    const nextIndex = clamp(currentIndex + delta, 0, wizardPanels.length - 1);
+    if (nextIndex === currentIndex) return;
+    setClipWizardStep(nextIndex);
+    wizardPanels[nextIndex]
+      ?.querySelector('input:not([type="file"]), select, textarea, button:not([data-qc-wizard-back]):not([data-qc-wizard-next])')
+      ?.focus({ preventScroll: true });
+  }
+
+  function setupClipWizard() {
+    q('[data-qc-wizard-back]')?.addEventListener('click', () => moveClipWizard(-1));
+    q('[data-qc-wizard-next]')?.addEventListener('click', () => moveClipWizard(1));
+    renderClipWizard();
+  }
+
   function settings() {
+    const faceKeyframes = q('#qc-follow-face').checked && state.layout === 'fill' ? state.faceKeyframes : [];
     return {
       layout: state.layout,
       panX: Number(q('#qc-pan').value),
@@ -90,8 +156,196 @@
       captionSize: Number(q('#qc-size').value),
       captionY: Number(q('#qc-y').value),
       captions: state.captions.filter(caption => caption.text.trim()),
-      cuts: state.cuts.filter(cut => cut.on).map(({ start, end, kind }) => ({ start, end, kind }))
+      cuts: state.cuts.filter(cut => cut.on).map(({ start, end, kind }) => ({ start, end, kind })),
+      ...(faceKeyframes.length && { faceKeyframes })
     };
+  }
+
+  function previewSettings() {
+    const options = settings();
+    if (options.faceKeyframes?.length) {
+      options.panX = clipGeometry.interpolatePanX(options.faceKeyframes, video.currentTime - state.start, options.panX);
+    }
+    return options;
+  }
+
+  function resetFaceTracking(message = '') {
+    state.faceRequest += 1;
+    state.faceBusy = false;
+    state.faceKeyframes = [];
+    q('#qc-follow-progress').classList.add('hidden');
+    q('#qc-follow-progress-bar').style.width = '0';
+    q('#qc-follow-progress').setAttribute('aria-valuenow', '0');
+    q('#qc-follow-status').textContent = message;
+    q('#qc-follow-status').classList.remove('danger-text');
+    q('#qc-follow-face').disabled = false;
+  }
+
+  function faceSourceUrl(source) {
+    return state.localUrls.get(source.id) || `${sourceUrl(source.id)}/video`;
+  }
+
+  function seekFaceVideo(time) {
+    return new Promise((resolve, reject) => {
+      let waitingForSeek = Math.abs(faceVideo.currentTime - time) > 0.01;
+      let waitingForData = faceVideo.readyState < 2;
+      const cleanup = () => {
+        faceVideo.removeEventListener('seeked', onSeeked);
+        faceVideo.removeEventListener('loadeddata', onLoadedData);
+        faceVideo.removeEventListener('error', onError);
+      };
+      const finish = () => {
+        if (waitingForSeek || waitingForData) return;
+        cleanup();
+        resolve();
+      };
+      const onSeeked = () => { waitingForSeek = false; finish(); };
+      const onLoadedData = () => { waitingForData = false; finish(); };
+      const onError = () => {
+        cleanup();
+        reject(new Error('The selected video could not be decoded for face tracking.'));
+      };
+      faceVideo.addEventListener('seeked', onSeeked);
+      faceVideo.addEventListener('loadeddata', onLoadedData);
+      faceVideo.addEventListener('error', onError);
+      try {
+        if (waitingForSeek) faceVideo.currentTime = time;
+        finish();
+      } catch (error) {
+        cleanup();
+        reject(error);
+      }
+    });
+  }
+
+  function faceSceneSignature() {
+    faceSampleContext.drawImage(faceVideo, 0, 0, faceSampleCanvas.width, faceSampleCanvas.height);
+    return faceSampleContext.getImageData(0, 0, faceSampleCanvas.width, faceSampleCanvas.height).data;
+  }
+
+  function signatureDifference(previous, current) {
+    if (!previous) return 0;
+    let difference = 0;
+    for (let index = 0; index < current.length; index += 4) {
+      difference += Math.abs(current[index] - previous[index]);
+      difference += Math.abs(current[index + 1] - previous[index + 1]);
+      difference += Math.abs(current[index + 2] - previous[index + 2]);
+    }
+    return difference / (current.length / 4 * 3 * 255);
+  }
+
+  function compactFaceKeyframes(frames) {
+    if (frames.length <= 40) return frames.map(({ time, panX }) => ({ time, panX }));
+    const sceneChanges = frames.map((frame, index) => frame.sceneChange ? index : -1).filter(index => index >= 0);
+    let transitions = sceneChanges;
+    if (transitions.length > 38) {
+      transitions = Array.from({ length: 38 }, (_unused, index) =>
+        transitions[Math.round(index * (transitions.length - 1) / 37)]);
+    }
+    const chosen = new Set([0, frames.length - 1, ...transitions]);
+    for (let index = 0; index < 40 && chosen.size < 40; index += 1) {
+      chosen.add(Math.round(index * (frames.length - 1) / 39));
+    }
+    return [...chosen].sort((a, b) => a - b).slice(0, 40)
+      .map(index => ({ time: frames[index].time, panX: frames[index].panX }));
+  }
+
+  async function trackFaces() {
+    const source = state.source;
+    if (!source || state.faceBusy || state.layout !== 'fill') return;
+    resetFaceTracking();
+    const request = ++state.faceRequest;
+    state.faceBusy = true;
+    const status = q('#qc-follow-status');
+    const progress = q('#qc-follow-progress');
+    const bar = q('#qc-follow-progress-bar');
+    const manualPan = Number(q('#qc-pan').value);
+    const samples = Math.floor(state.length * 4) + 1;
+    let detector;
+    q('#qc-follow-face').disabled = true;
+    progress.classList.remove('hidden');
+    status.textContent = 'Loading the local face detector…';
+    try {
+      const modelResponse = await fetch('/models/face_detector.tflite', { method: 'HEAD' });
+      if (!modelResponse.ok) throw new Error('The local face detector model is missing. Run npm run setup:face-follow, then reload the page.');
+      state.faceVision ||= await import('/mediapipe/vision_bundle.mjs');
+      const { FaceDetector, FilesetResolver } = state.faceVision;
+      const vision = await FilesetResolver.forVisionTasks('/mediapipe/wasm');
+      detector = await FaceDetector.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: '/models/face_detector.tflite' },
+        runningMode: 'VIDEO',
+        minDetectionConfidence: 0.5
+      });
+      if (request !== state.faceRequest || source.id !== state.source?.id) return;
+
+      const nextSrc = faceSourceUrl(source);
+      if (faceVideo.src !== new URL(nextSrc, location.href).href) {
+        faceVideo.src = nextSrc;
+        await new Promise((resolve, reject) => {
+          faceVideo.addEventListener('loadedmetadata', resolve, { once: true });
+          faceVideo.addEventListener('error', () => reject(new Error('The selected video could not be loaded for face tracking.')), { once: true });
+          faceVideo.load();
+        });
+      }
+      const start = state.start;
+      const length = state.length;
+      const framing = clipGeometry.frame(source.width, source.height, {
+        layout: 'fill', zoom: Number(q('#qc-zoom').value) / 100, panX: 50
+      });
+      const maxCropX = Math.max(0, framing.width - framing.cropWidth);
+      const frames = [];
+      let lastPan = manualPan;
+      let foundFace = false;
+      let previousSignature = null;
+      for (let index = 0; index < samples; index += 1) {
+        if (request !== state.faceRequest || source.id !== state.source?.id) return;
+        const offset = Math.min(length, index / 4);
+        await seekFaceVideo(start + offset);
+        const signature = faceSceneSignature();
+        const sceneChange = signatureDifference(previousSignature, signature) > 0.32;
+        previousSignature = signature;
+        const result = detector.detectForVideo(faceVideo, Math.round(offset * 1000));
+        const largest = (result.detections || [])
+          .map(detection => detection.boundingBox)
+          .filter(box => box && box.width > 0 && box.height > 0)
+          .sort((left, right) => right.width * right.height - left.width * left.height)[0];
+        if (largest) {
+          const center = (largest.originX + largest.width / 2) / faceVideo.videoWidth;
+          const target = maxCropX > 0
+            ? clamp((center * framing.width - framing.cropWidth / 2) / maxCropX * 100, 0, 100)
+            : manualPan;
+          if (!foundFace || sceneChange) lastPan = target;
+          else if (Math.abs(target - lastPan) >= 3) lastPan += (target - lastPan) * 0.4;
+          foundFace = true;
+        }
+        frames.push({ time: Math.min(length, round1(offset)), panX: round1(lastPan), sceneChange });
+        const value = Math.round((index + 1) / samples * 100);
+        progress.setAttribute('aria-valuenow', String(value));
+        bar.style.width = `${value}%`;
+        status.textContent = `Scanning the selected clip… ${value}%`;
+      }
+      if (request !== state.faceRequest || source.id !== state.source?.id) return;
+      if (!foundFace) {
+        state.faceKeyframes = [];
+        status.textContent = 'No face found in this clip. Your manual focus setting is unchanged.';
+      } else {
+        state.faceKeyframes = compactFaceKeyframes(frames);
+        status.textContent = `Face tracking ready · ${state.faceKeyframes.length} keyframes.`;
+      }
+      drawFrame();
+    } catch (error) {
+      if (request === state.faceRequest && source.id === state.source?.id) {
+        status.textContent = error.message || 'Face tracking could not analyze this clip.';
+        status.classList.add('danger-text');
+      }
+    } finally {
+      detector?.close();
+      if (request === state.faceRequest) {
+        state.faceBusy = false;
+        q('#qc-follow-face').disabled = false;
+        progress.classList.add('hidden');
+      }
+    }
   }
 
   // ----- videos -----
@@ -107,9 +361,12 @@
     if (source?.id !== state.source?.id) selectSource(source);
     else state.source = source;
     renderClips();
+    renderClipWizard();
   }
 
   function selectSource(source) {
+    resetFaceTracking();
+    q('#qc-follow-face').checked = false;
     state.source = source;
     state.suggestions = [];
     state.waveform = [];
@@ -126,6 +383,8 @@
     state.analysis += 1; // drops a "loud moments" reply meant for the previous video
     state.transcription += 1;
     state.transcribing = false;
+    state.speechRequest += 1;
+    state.speechBusy = false;
     q('#qc-auto-caption').textContent = 'Auto captions';
     const saved = source ? recall(`video.${source.id}`) : null;
     q('#qc-script').value = saved?.script || '';
@@ -149,13 +408,20 @@
     q('.qc-source-controls').classList.toggle('hidden', !source);
     wave.classList.toggle('hidden', !source);
     video.pause();
+    faceVideo.removeAttribute('src');
+    faceVideo.load();
     if (source) {
       video.src = state.localUrls.get(source.id) || `${sourceUrl(source.id)}/video`;
     } else {
       video.removeAttribute('src');
       video.load();
     }
-    for (const id of ['#qc-analyze', '#qc-delete', '#qc-play', '#qc-render', '#qc-here', '#qc-end-here', '#qc-auto-caption', '#qc-find-cuts']) q(id).disabled = !source;
+    for (const id of ['#qc-analyze', '#qc-speech-analyze', '#qc-delete', '#qc-play', '#qc-render', '#qc-here', '#qc-end-here', '#qc-auto-caption', '#qc-find-cuts', '#qc-follow-face']) q(id).disabled = !source;
+    q('#qc-speech-status').textContent = '';
+    q('#qc-speech-status').classList.remove('danger-text');
+    q('#qc-speech-progress').classList.add('hidden');
+    q('#qc-speech-progress-bar').style.width = '0';
+    q('#qc-speech-progress').setAttribute('aria-valuenow', '0');
     q('#qc-score-mode').disabled = !source;
     q('#qc-score-detect').disabled = !source || !state.scoreBox;
     q('#qc-score-mode').setAttribute('aria-pressed', 'false');
@@ -166,6 +432,7 @@
     renderCaptions();
     renderClips();
     drawWave();
+    renderClipWizard();
   }
 
   function upload(file, retry = true) {
@@ -273,10 +540,64 @@
     }
   }
 
+  async function findSpeechMoments() {
+    const source = state.source;
+    if (!source || state.speechBusy) return;
+    const button = q('#qc-speech-analyze');
+    const status = q('#qc-speech-status');
+    const progress = q('#qc-speech-progress');
+    const progressBar = q('#qc-speech-progress-bar');
+    const request = ++state.speechRequest;
+    state.speechBusy = true;
+    button.disabled = true;
+    status.classList.remove('danger-text');
+    status.textContent = 'Starting speech search…';
+    progress.classList.remove('hidden');
+    try {
+      let { job } = await api(`${sourceUrl(source.id)}/speech-moments`, {
+        method: 'POST',
+        body: JSON.stringify({ clipSeconds: Number(q('#qc-length').value) })
+      });
+      while (['queued', 'transcribing', 'analyzing'].includes(job.status)) {
+        if (request !== state.speechRequest || source.id !== state.source?.id) return;
+        const value = Number(job.progress) || 0;
+        progress.setAttribute('aria-valuenow', String(value));
+        progressBar.style.width = `${value}%`;
+        status.textContent = job.status === 'transcribing'
+          ? `Transcribing the video… ${value}%`
+          : `Finding moments in the transcript… ${value}%`;
+        await new Promise(resolve => setTimeout(resolve, 700));
+        ({ job } = await api(`/api/clips/jobs/${encodeURIComponent(job.id)}`));
+      }
+      if (request !== state.speechRequest) return;
+      if (job.status !== 'done') throw new Error(job.error || 'Speech moment search failed.');
+      if (source.id !== state.source?.id) return;
+      state.suggestions = job.result.suggestions;
+      q('#qc-analysis-note').textContent = job.result.note || '';
+      renderSuggestions();
+      if (state.suggestions.length) {
+        choose(state.suggestions[0]);
+        status.textContent = `Found ${state.suggestions.length} speech moments.`;
+      } else {
+        status.textContent = job.result.note || 'No suitable speech moments were found.';
+      }
+      save();
+    } catch (error) {
+      if (request === state.speechRequest && source.id === state.source?.id) {
+        status.textContent = error.message || 'Speech moments could not be found.';
+        status.classList.add('danger-text');
+      }
+    } finally {
+      if (request === state.speechRequest && source.id === state.source?.id) {
+        state.speechBusy = false;
+        button.disabled = !state.source;
+        progress.classList.add('hidden');
+      }
+    }
+  }
+
   function choose(window) {
-    state.start = window.start;
-    state.length = window.duration;
-    syncTrim();
+    setTrim(window.start, window.duration);
     seek(state.start);
     renderSuggestions();
   }
@@ -294,8 +615,15 @@
   function setTrim(start, length) {
     const total = state.source?.duration || 0;
     const shortest = Math.min(MIN_SECONDS, total);
-    state.length = round1(clamp(length, shortest, Math.min(MAX_SECONDS, total)));
-    state.start = round1(clamp(start, 0, Math.max(0, total - state.length)));
+    const nextLength = round1(clamp(length, shortest, Math.min(MAX_SECONDS, total)));
+    const nextStart = round1(clamp(start, 0, Math.max(0, total - nextLength)));
+    if (Math.abs(nextStart - state.start) > 0.05 || Math.abs(nextLength - state.length) > 0.05) {
+      const wasFollowing = q('#qc-follow-face').checked;
+      resetFaceTracking(wasFollowing ? 'The clip changed. Turn Follow face on again to scan it.' : '');
+      if (wasFollowing) q('#qc-follow-face').checked = false;
+    }
+    state.length = nextLength;
+    state.start = nextStart;
     syncTrim();
     renderSuggestions();
     drawWave();
@@ -462,7 +790,7 @@
       paint.filter = 'none';
     }
     paint.drawImage(video, (frame.padX - frame.cropX) / 2, (frame.padY - frame.cropY) / 2, frame.width / 2, frame.height / 2);
-    q('#qc-pan').disabled = !frame.canPan;
+    q('#qc-pan').disabled = !frame.canPan || Boolean(options.faceKeyframes?.length);
   }
 
   function drawCaption(options, time) {
@@ -542,7 +870,7 @@
   function previewBox(box) {
     const source = state.source;
     if (!source || !box) return null;
-    const frame = clipGeometry.frame(source.width, source.height, settings());
+    const frame = clipGeometry.frame(source.width, source.height, previewSettings());
     const x = (box.x * frame.width + frame.cropX - frame.padX) / 2;
     const y = (box.y * frame.height + frame.cropY - frame.padY) / 2;
     return {
@@ -556,7 +884,7 @@
   function setScoreBox(rect) {
     const source = state.source;
     if (!source || rect.width < 8 || rect.height < 8) throw new Error('Make the score box bigger, then try again.');
-    const frame = clipGeometry.frame(source.width, source.height, settings());
+    const frame = clipGeometry.frame(source.width, source.height, previewSettings());
     const left = (rect.x * 2 - frame.padX + frame.cropX) / frame.width;
     const top = (rect.y * 2 - frame.padY + frame.cropY) / frame.height;
     const right = ((rect.x + rect.width) * 2 - frame.padX + frame.cropX) / frame.width;
@@ -588,7 +916,7 @@
   }
 
   function drawFrame() {
-    const options = settings();
+    const options = previewSettings();
     paint.fillStyle = '#000';
     paint.fillRect(0, 0, canvas.width, canvas.height);
     paint.textAlign = 'center';
@@ -729,7 +1057,9 @@
     if (!id || state.busy) return;
     await followRender(async () => {
       try {
-        return (await api(`/api/clips/jobs/${encodeURIComponent(id)}`)).job;
+        const job = (await api(`/api/clips/jobs/${encodeURIComponent(id)}`)).job;
+        if (job) setClipWizardStep(wizardPanels.length - 1);
+        return job;
       } catch (_error) {
         remember('job', null); // the app was restarted, so the job is gone
         return null;
@@ -812,11 +1142,13 @@
       await api(sourceUrl(source.id), { method: 'DELETE' });
       remember(`video.${source.id}`, null);
       state.source = null;
+      setClipWizardStep(0);
       await loadSources();
       if (!state.source) selectSource(null);
     } catch (error) { fail(error); }
   });
   q('#qc-analyze').addEventListener('click', () => analyze().catch(fail));
+  q('#qc-speech-analyze').addEventListener('click', findSpeechMoments);
   q('#qc-score-mode').addEventListener('click', () => {
     state.scoreBoxMode = !state.scoreBoxMode;
     state.scoreStart = null;
@@ -920,7 +1252,19 @@
     const button = event.target.closest('[data-qc-layout]');
     if (!button) return;
     state.layout = button.dataset.qcLayout;
+    if (state.layout !== 'fill' && (q('#qc-follow-face').checked || state.faceKeyframes.length)) {
+      resetFaceTracking('Face follow is only available with the Fill layout.');
+      q('#qc-follow-face').checked = false;
+    }
     showLayout();
+  });
+  q('#qc-follow-face').addEventListener('change', event => {
+    if (event.target.checked) {
+      trackFaces();
+    } else {
+      resetFaceTracking();
+      drawFrame();
+    }
   });
   q('#qc-safe-toggle').addEventListener('change', event => q('.qc-safe').classList.toggle('hidden', !event.target.checked));
   q('#qc-add-caption').addEventListener('click', addCaption);
@@ -975,6 +1319,7 @@
       .catch(() => {});
   }
   window.addEventListener('hashchange', enter);
+  setupClipWizard();
   restoreStyle();
   selectSource(null);
   enter();
