@@ -135,7 +135,10 @@
       meter.setAttribute('aria-valuenow', String(index + 1));
     }
     if (fill) fill.style.width = `${((index + 1) / wizardSteps.length) * 100}%`;
-    if (back) back.disabled = index === 0;
+    if (back) {
+      back.disabled = index === 0;
+      back.classList.toggle('hidden', index === 0);
+    }
     if (next) {
       const finalStep = index === wizardSteps.length - 1;
       next.disabled = !canAdvance(index);
@@ -501,7 +504,7 @@
     q('#qc-analysis-note').textContent = '';
     q('#qc-analyze').textContent = 'Find loud moments';
     q('#qc-empty').classList.toggle('hidden', Boolean(source));
-    q('#qc-empty').textContent = source ? '' : 'Add a video to start.';
+    q('#qc-empty').textContent = source ? '' : 'Add a video in step 2 to see the vertical preview.';
     q('.qc-source-controls').classList.toggle('hidden', !source || Boolean(source.campaignId));
     wave.classList.toggle('hidden', !source);
     video.pause();

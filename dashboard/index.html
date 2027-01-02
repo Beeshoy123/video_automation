@@ -18,11 +18,16 @@
   <div class="aurora" aria-hidden="true"></div>
   <div class="spotlight" aria-hidden="true"></div>
   <div class="app-shell">
-    <aside class="sidebar">
-      <a class="brand" href="#overview" aria-label="Video Studio home">
-        <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
-        <span><strong id="brand-name">Video Studio</strong></span>
-      </a>
+    <aside class="sidebar" id="app-sidebar" aria-label="Workspace sidebar">
+      <div class="sidebar-header">
+        <a class="brand" href="#overview" aria-label="Video Studio home">
+          <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
+          <span><strong id="brand-name">Video Studio</strong></span>
+        </a>
+        <button id="sidebar-toggle" class="sidebar-toggle" type="button" aria-controls="app-sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg>
+        </button>
+      </div>
       <p class="sidebar-label" aria-hidden="true">Workspace</p>
       <!-- Main navigation -->
       <nav aria-label="Main navigation">
@@ -31,19 +36,16 @@
         <button class="nav-item" data-view="operator" data-room="create" data-label="Create"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg> Create</button>
         <!-- Room 2: Clip to Shorts -->
         <button class="nav-item" data-view="clip" data-room="clip" data-label="Clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><path d="M8.2 8l11.3 9M8.2 16l11.3-9"/></svg> Clip</button>
-        <!-- Room 3: Template Maker -->
-        <!-- Room 4: Library &amp; Publish -->
-        <button class="nav-item" data-view="pipeline" data-room="library" data-label="Library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17.5" cy="6" r="2"/><circle cx="14.5" cy="18" r="2"/></svg> Library <b id="review-badge" class="badge hidden">0</b></button>
-      </nav>
-      <div class="sidebar-tools">
-        <nav aria-label="Studio tools">
+        <!-- Review, planning, and performance are separate destinations. -->
+        <button class="nav-item" data-view="pipeline" data-room="review" data-label="Review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20V5a1.5 1.5 0 0 1 1-1.5Z"/><path d="M14 3.5V8h4M8.5 14l2.2 2.2 4.8-5"/></svg> Review <b id="review-badge" class="badge hidden">0</b></button>
+        <button class="nav-item" data-view="calendar" data-room="calendar" data-label="Calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M7.5 3v4M16.5 3v4M3.5 9.5h17M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01"/></svg> Calendar</button>
+        <button class="nav-item" data-view="analytics" data-room="analytics" data-label="Analytics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M22 20H2"/></svg> Analytics</button>
+        <button class="nav-item" data-view="settings" data-room="settings" data-label="Channel Setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.34 1.87l.06.06a2 2 0 11-2.83 2.83l-.06-.06A1.7 1.7 0 0015 19.4a1.7 1.7 0 00-1 1.55V21a2 2 0 11-4 0v-.09A1.7 1.7 0 009 19.4a1.7 1.7 0 00-1.87.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.7 1.7 0 004.6 15a1.7 1.7 0 00-1.55-1H3a2 2 0 110-4h.09A1.7 1.7 0 004.6 9a1.7 1.7 0 00-.33-1.87l-.06-.06a2 2 0 112.83-2.83l.06.06A1.7 1.7 0 009 4.6a1.7 1.7 0 001-1.55V3a2 2 0 114 0v.09a1.7 1.7 0 001 1.51 1.7 1.7 0 001.87-.34l.06-.06a2 2 0 112.83 2.83l.06.06A1.7 1.7 0 0019.4 9c.28.66.9 1.05 1.55 1H21a2 2 0 110 4h-.09a1.7 1.7 0 00-1.51 1z"/></svg> Channel Setup</button>
         <button class="nav-item" data-view="readiness" data-room="readiness" data-label="Checks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l7.5 3v6c0 4.8-3.2 8.2-7.5 9.4-4.3-1.2-7.5-4.6-7.5-9.4v-6z"/><path d="M8.8 12.2l2.3 2.3 4.4-4.6"/></svg> Checks</button>
-        <button class="nav-item" data-view="settings" data-room="settings" data-label="Setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.34 1.87l.06.06a2 2 0 11-2.83 2.83l-.06-.06A1.7 1.7 0 0015 19.4a1.7 1.7 0 00-1 1.55V21a2 2 0 11-4 0v-.09A1.7 1.7 0 009 19.4a1.7 1.7 0 00-1.87.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.7 1.7 0 004.6 15a1.7 1.7 0 00-1.55-1H3a2 2 0 110-4h.09A1.7 1.7 0 004.6 9a1.7 1.7 0 00-.33-1.87l-.06-.06a2 2 0 112.83-2.83l.06.06A1.7 1.7 0 009 4.6a1.7 1.7 0 001-1.55V3a2 2 0 114 0v.09a1.7 1.7 0 001 1.51 1.7 1.7 0 001.87-.34l.06-.06a2 2 0 112.83 2.83l-.06.06A1.7 1.7 0 0019.4 9c.28.66.9 1.05 1.55 1H21a2 2 0 110 4h-.09a1.7 1.7 0 00-1.51 1z"/></svg> Channel setup</button>
       </nav>
       <div class="sidebar-footer">
-        <div class="system-pill"><i id="system-dot"></i><span id="system-label">Automation: On</span></div>
+        <div class="system-pill" role="status" aria-live="polite"><i id="system-dot"></i><span id="system-label">Automation: On</span></div>
         <button id="automation-toggle" class="button secondary full">Pause</button>
-      </div>
       </div>
     </aside>
 
@@ -59,8 +61,6 @@
         <div class="top-actions">
           <button id="refresh-button" class="icon-button" title="Refresh dashboard" aria-label="Refresh dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 11-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
           <button id="notifications-button" class="icon-button notification-button" type="button" title="Open notifications" aria-label="Open notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><b id="notifications-badge" class="notification-dot hidden"></b></button>
-          <button id="checks-button" class="icon-button header-view-button" type="button" data-view="readiness" title="Checks" aria-label="Checks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l7.5 3v6c0 4.8-3.2 8.2-7.5 9.4-4.3-1.2-7.5-4.6-7.5-9.4v-6z"/><path d="M8.8 12.2l2.3 2.3 4.4-4.6"/></svg></button>
-          <button id="settings-button" class="icon-button header-view-button" type="button" data-view="settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.34 1.87l.06.06a2 2 0 11-2.83 2.83l-.06-.06A1.7 1.7 0 0015 19.4a1.7 1.7 0 00-1 1.55V21a2 2 0 11-4 0v-.09A1.7 1.7 0 009 19.4a1.7 1.7 0 00-1.87.33l-.06.06a2 2 0 11-2.83-2.83l-.06-.06A1.7 1.7 0 004.6 15a1.7 1.7 0 00-1.55-1H3a2 2 0 110-4h.09A1.7 1.7 0 004.6 9a1.7 1.7 0 00-.33-1.87l-.06-.06a2 2 0 112.83-2.83l.06.06A1.7 1.7 0 009 4.6a1.7 1.7 0 001-1.55V3a2 2 0 114 0v.09a1.7 1.7 0 001 1.51 1.7 1.7 0 001.87-.34l.06-.06a2 2 0 112.83 2.83l.06.06A1.7 1.7 0 0019.4 9c.28.66.9 1.05 1.55 1H21a2 2 0 110 4h-.09a1.7 1.7 0 00-1.51 1z"/></svg></button>
         </div>
       </header>
 
@@ -150,7 +150,9 @@
           </div>
         </section>
         <button id="review-queue-link" class="review-queue-link hidden" type="button" data-view="pipeline">
-          <span id="review-queue-count"></span>
+          <span class="review-queue-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5h11v16H5V8z"/><path d="M8 5V3h8v2M8 12h8M8 16h5"/></svg></span>
+          <span class="review-queue-copy"><strong id="review-queue-count"></strong><small>Check the latest videos and decide what is ready.</small></span>
+          <span class="review-queue-arrow" aria-hidden="true">→</span>
         </button>
         <section class="template-rail" aria-labelledby="template-rail-title">
           <div class="rail-heading"><div><p class="eyebrow">QUICK STARTS</p><h2 id="template-rail-title">Start with a template</h2><p>Choose a starting point, then adjust it before making your video.</p></div></div>
@@ -244,11 +246,11 @@
       </section>
 
       <!-- ============================================================
-           ROOM 4 · LIBRARY &amp; PUBLISH · review queue (Shorts from a finished video start here)
+           REVIEW · video queue (Shorts from a finished video start here)
            Engines: Storage &amp; Gate, FFmpeg &amp; Cut, YouTube &amp; Data
            ============================================================ -->
       <section id="pipeline-view" class="view">
-        <div class="section-intro"><div><h2>Content pipeline</h2><p>Every generated video, its real state, and the next available action.</p></div><select id="pipeline-filter"><option value="all">All content</option><option value="needs_review">Needs review</option><option value="needs_attention">Needs attention</option><option value="approved">Approved</option><option value="published">Published</option></select></div>
+        <div class="section-intro pipeline-intro"><div><h2>Review your videos</h2><p>Check each video's status, quality, and next step.</p></div><select id="pipeline-filter" aria-label="Filter videos by status"><option value="all">All content</option><option value="needs_review">Needs review</option><option value="needs_attention">Needs attention</option><option value="approved">Approved</option><option value="published">Published</option></select></div>
         <div id="pipeline-list" class="pipeline-list"></div>
       </section>
 
@@ -506,26 +508,24 @@
       </section>
 
       <!-- ============================================================
-           ROOM 4 · LIBRARY &amp; PUBLISH · calendar and idea backlog
-           Engines: Storage &amp; Gate, YouTube &amp; Data
+           CALENDAR · publishing plan and idea backlog
            ============================================================ -->
       <section id="calendar-view" class="view">
-        <div class="split-heading"><div><h2>Calendar & idea backlog</h2><p>Shape the queue before generation starts.</p></div><button id="add-idea-button" class="button secondary">＋ Add idea</button></div>
+        <div class="split-heading calendar-page-heading"><div><p class="eyebrow">PLAN AND PUBLISH</p><h2>Plan your next uploads</h2><p>Keep approved releases and promising ideas in one place.</p></div><button id="add-idea-button" class="button primary">＋ Add idea</button></div>
         <div class="calendar-grid">
-          <article class="panel"><div class="panel-heading"><div><p class="eyebrow">SCHEDULED</p><h2>Upcoming releases</h2></div></div><div id="calendar-list" class="calendar-list"></div></article>
-          <article class="panel"><div class="panel-heading"><div><p class="eyebrow">BACKLOG</p><h2>Content ideas</h2></div></div><div id="idea-list" class="idea-list"></div></article>
+          <article class="panel calendar-panel"><div class="panel-heading"><div><p class="eyebrow">SCHEDULED</p><h2>Upcoming releases</h2></div><span class="calendar-count"><strong id="calendar-scheduled-count">0</strong><span> scheduled</span></span></div><div id="calendar-list" class="calendar-list"></div></article>
+          <article class="panel calendar-panel"><div class="panel-heading"><div><p class="eyebrow">BACKLOG</p><h2>Content ideas</h2></div><span class="calendar-count"><strong id="calendar-idea-count">0</strong><span> ideas</span></span></div><div id="idea-list" class="idea-list"></div></article>
         </div>
       </section>
 
       <!-- ============================================================
-           ROOM 4 · LIBRARY &amp; PUBLISH · analytics and retention
-           Engines: YouTube &amp; Data
+           ANALYTICS · measured performance and retention
            ============================================================ -->
       <section id="analytics-view" class="view">
-        <div class="section-intro"><div><h2>Performance signals</h2><p>Data translated into decisions, not vanity metrics.</p></div></div>
+        <div class="section-intro"><div><h2>Performance overview</h2><p>Use real channel results to decide what to repeat next.</p></div></div>
         <div class="stats-grid analytics-stats">
-          <article class="stat"><span>Analyzed videos</span><strong id="analytics-total">—</strong><small>last 30 days</small></article>
-          <article class="stat"><span>Performance score</span><strong id="analytics-score">—</strong><small>channel average</small></article>
+          <article class="stat"><span>Videos analyzed</span><strong id="analytics-total">—</strong><small>last 30 days</small></article>
+          <article class="stat"><span>Average score</span><strong id="analytics-score">—</strong><small>channel average</small></article>
           <article class="stat wide"><span>Recommended action</span><strong id="analytics-action" class="recommendation">Collecting enough data to recommend a move.</strong></article>
         </div>
         <div class="learning-grid">

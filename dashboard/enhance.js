@@ -17,12 +17,45 @@
         const span = document.createElement('span');
         span.className = 'mini-label';
         span.textContent = item.dataset.label || item.textContent.trim();
+        span.setAttribute('aria-hidden', 'true');
         item.appendChild(span);
       }
     });
   }
   ensureMiniLabels();
   setInterval(ensureMiniLabels, 4000);
+
+  /* ---------- Sidebar width toggle ---------- */
+  const sidebarToggle = $('#sidebar-toggle');
+  const compactSidebar = window.matchMedia('(max-width: 900px)');
+  if (sidebarToggle) {
+    const sidebarStateKey = () => compactSidebar.matches ? 'yaa_sidebar_collapsed_mobile' : 'yaa_sidebar_collapsed_desktop';
+    const setSidebarCollapsed = (collapsed, persist = true) => {
+      document.body.classList.toggle('sidebar-collapsed', collapsed);
+      document.body.classList.toggle('sidebar-expanded', !collapsed);
+      sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
+      sidebarToggle.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+      sidebarToggle.title = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+      if (persist) localStorage.setItem(sidebarStateKey(), String(collapsed));
+    };
+    const storedSidebarState = localStorage.getItem(sidebarStateKey());
+    setSidebarCollapsed(storedSidebarState === null ? compactSidebar.matches : storedSidebarState === 'true', false);
+    sidebarToggle.addEventListener('click', () => {
+      setSidebarCollapsed(!document.body.classList.contains('sidebar-collapsed'));
+    });
+    document.addEventListener('click', event => {
+      if (compactSidebar.matches && !document.body.classList.contains('sidebar-collapsed') &&
+          event.target.closest('.sidebar nav .nav-item')) {
+        setSidebarCollapsed(true);
+      }
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && compactSidebar.matches && document.body.classList.contains('sidebar-expanded')) {
+        setSidebarCollapsed(true);
+        sidebarToggle.focus();
+      }
+    });
+  }
 
   /* ---------- 1. View choreography ---------- */
   // Order follows the rooms, so views slide in the direction of the sidebar.
@@ -32,9 +65,9 @@
     clip: ['CLIP TO SHORTS', 'Turn a long video into a Short.', 'My channel'],
     campaign: ['CLIP TO SHORTS', 'Campaign mode adds caption and export checks.', 'Clip'],
     templates: ['TEMPLATE MAKER', 'Repeatable formats, coming soon.', 'Template Maker'],
-    pipeline: ['LIBRARY & PUBLISH', 'From idea to published.', 'Review'],
-    calendar: ['LIBRARY & PUBLISH', 'Plan before you generate.', 'Calendar'],
-    analytics: ['LIBRARY & PUBLISH', 'Turn results into the next move.', 'Analytics'],
+    pipeline: ['REVIEW QUEUE', 'Every video, its status, and its next step.', 'Review'],
+    calendar: ['PUBLISHING PLAN', 'Plan approved releases and promising ideas.', 'Calendar'],
+    analytics: ['PERFORMANCE', 'Turn real channel results into a next move.', 'Analytics'],
     readiness: ['PRODUCTION READINESS', 'Verify before autonomy runs.', 'Readiness'],
     settings: ['CHANNEL GUARDRAILS', 'Make every agent sound like you.', 'Settings']
   };

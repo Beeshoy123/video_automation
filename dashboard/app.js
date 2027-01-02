@@ -1,6 +1,6 @@
 // Dashboard script. Sections are marked by room (what you make):
 //   Home · Room 1 Create from Scratch · Room 2 Clip to Shorts · Room 3 Template Maker
-//   Room 4 Library & Publish · Studio tools
+//   Review · Calendar · Analytics · Studio tools
 // Screen-to-room mapping: ROOMS, further down.
 // ===== SHARED · state and helpers =====
 const ui = {
@@ -48,15 +48,13 @@ $$('.template-actions [data-template-preview]').forEach(button => {
   button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>';
 });
 
-const libraryView = $('#pipeline-view');
+const reviewView = $('#pipeline-view');
 const overviewStats = $('#overview-view .stats-grid');
-if (libraryView && overviewStats) libraryView.prepend(overviewStats);
-
-$$('#overview-view > .overview-grid').forEach(panel => libraryView?.append(panel));
+if (reviewView && overviewStats) reviewView.prepend(overviewStats);
 
 const readyStatePanel = $('#ready-state-panel');
-const libraryIntro = libraryView?.querySelector('.section-intro');
-if (readyStatePanel && libraryView && libraryIntro) libraryView.insertBefore(readyStatePanel, libraryIntro);
+const reviewIntro = reviewView?.querySelector('.section-intro');
+if (readyStatePanel && reviewView && reviewIntro) reviewView.insertBefore(readyStatePanel, reviewIntro);
 
 const onboardingPanel = $('#onboarding-panel');
 const setupView = $('#settings-view');
@@ -171,8 +169,12 @@ function renderDashboard() {
   const automationPaused = state.system.automationPaused || state.system.setupRequired;
   $('#system-label').textContent = automationPaused ? 'Automation: Paused' : 'Automation: On';
   $('#system-dot').classList.toggle('online', state.system.initialized && !state.system.automationPaused && !state.system.setupRequired);
-  $('#automation-toggle').textContent = automationPaused ? 'Resume automation' : 'Pause automation';
-  $('#automation-toggle').disabled = state.system.setupRequired;
+  const automationToggle = $('#automation-toggle');
+  const automationAction = automationPaused ? 'Resume automation' : 'Pause automation';
+  automationToggle.textContent = automationAction;
+  automationToggle.title = automationAction;
+  automationToggle.setAttribute('aria-label', automationAction);
+  automationToggle.disabled = state.system.setupRequired;
   $('#review-badge').textContent = reviews.length;
   $('#review-badge').classList.toggle('hidden', reviews.length === 0);
   const reviewQueueLink = $('#review-queue-link');
@@ -487,6 +489,8 @@ function renderReadiness(readiness = {}) {
     </article>`).join('') : empty('Run the verified check to inspect every production dependency.');
 }
 
+const unavailableReviewThumbnails = new Set();
+
 function renderReviews(reviews) {
   const container = $('#review-list');
   if (!reviews.length) {
@@ -495,10 +499,19 @@ function renderReviews(reviews) {
   }
   container.innerHTML = reviews.slice(0, 5).map(item => `
     <article class="review-card">
-      ${item.hasThumbnail ? `<img class="review-thumb" src="/api/content/${encodeURIComponent(item.id)}/asset/thumbnail" alt="">` : '<div class="review-thumb"></div>'}
+      ${item.hasThumbnail && !unavailableReviewThumbnails.has(item.id) ? `<img class="review-thumb" data-review-thumbnail="${escapeHTML(item.id)}" src="/api/content/${encodeURIComponent(item.id)}/asset/thumbnail" alt="">` : '<div class="review-thumb" aria-hidden="true"></div>'}
       <div class="review-meta"><strong>${escapeHTML(item.title)}</strong><div class="meta-line">${statusChip(item.review_status)} · Quality ${qualityScore(item.qualityChecks)}%</div></div>
       <button class="button secondary small" data-open-content="${escapeHTML(item.id)}">Review</button>
     </article>`).join('');
+  container.querySelectorAll('img[data-review-thumbnail]').forEach(image => {
+    image.addEventListener('error', () => {
+      unavailableReviewThumbnails.add(image.dataset.reviewThumbnail);
+      const placeholder = document.createElement('div');
+      placeholder.className = 'review-thumb';
+      placeholder.setAttribute('aria-hidden', 'true');
+      image.replaceWith(placeholder);
+    }, { once: true });
+  });
 }
 
 function renderJobs(jobs) {
@@ -560,8 +573,10 @@ function renderJobs(jobs) {
 
 function renderSchedule(schedule, selector) {
   const container = $(selector);
+  const count = $('#calendar-scheduled-count');
+  if (count) count.textContent = String(schedule.length);
   if (!schedule.length) {
-    container.innerHTML = empty('No approved videos are scheduled.');
+    container.innerHTML = `${empty('No approved videos are scheduled yet.')}<button type="button" class="text-button calendar-empty-action" data-view="pipeline">Review videos →</button>`;
     return;
   }
   container.innerHTML = schedule.map(item => `
@@ -617,20 +632,20 @@ function renderPipeline(items) {
   container.innerHTML = filtered.map(item => {
     const state = item.schedule_status || item.review_status || item.status;
     const next = nextAction(item);
-    return `<article class="pipeline-item" data-open-content="${escapeHTML(item.id)}" style="display:flex; align-items:center; gap:16px;">
-      <div class="pipeline-header" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex:1 1 auto; min-width:0;">
-        <div class="pipeline-title" style="display:grid; gap:4px; min-width:0; flex:1 1 auto;">
+    return `<article class="pipeline-item" data-open-content="${escapeHTML(item.id)}">
+      <div class="pipeline-header">
+        <div class="pipeline-title">
           <strong>${escapeHTML(item.title)}</strong>
           <span>${escapeHTML(item.topic || 'No topic recorded')} · ${formatDate(item.created_at)}</span>
         </div>
-        <div class="pipeline-actions" style="display:flex; align-items:center; gap:8px; margin-left:auto; flex-shrink:0;">
+        <div class="pipeline-actions">
           <button type="button" class="button secondary small">${escapeHTML(next)} →</button>
           <button type="button" class="pipeline-delete" data-delete-production="${escapeHTML(item.id)}" aria-label="Delete ${escapeHTML(item.title)}" title="Delete record">🗑</button>
         </div>
       </div>
-      <div class="pipeline-meta" style="display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; flex:1 1 0; min-width:0;">
-        <div class="pipeline-col" style="display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:36px; min-width:110px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.015);"><span>State</span><strong>${statusChip(state)}</strong></div>
-        <div class="pipeline-col" style="display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:36px; min-width:110px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.015);"><span>Quality</span><strong>${qualityScore(item.qualityChecks)} / 100</strong></div>
+      <div class="pipeline-meta">
+        <div class="pipeline-col"><span>State</span><strong>${statusChip(state)}</strong></div>
+        <div class="pipeline-col"><span>Quality</span><strong>${qualityScore(item.qualityChecks)} / 100</strong></div>
       </div>
     </article>`;
   }).join('');
@@ -655,6 +670,8 @@ function renderCalendar(schedule) {
 
 function renderIdeas(ideas) {
   const container = $('#idea-list');
+  const count = $('#calendar-idea-count');
+  if (count) count.textContent = String(ideas.length);
   if (!ideas.length) {
     container.innerHTML = empty('Add promising topics here before spending generation credits.');
     return;
@@ -666,7 +683,7 @@ function renderIdeas(ideas) {
     </article>`).join('');
 }
 
-// ===== ROOM 4 · LIBRARY & PUBLISH · analytics, learning, retention =====
+// ===== ANALYTICS · measured performance, learning, retention =====
 function renderAnalytics(analytics, learning = {}) {
   $('#analytics-total').textContent = analytics.totalVideos || 0;
   $('#analytics-score').textContent = analytics.averagePerformanceScore ? `${analytics.averagePerformanceScore}/100` : '—';
@@ -966,7 +983,9 @@ const ROOMS = {
   create: [['operator', 'Idea finder']],
   clip: [['clip', 'Clip']],
   templates: [['templates', 'Templates']],
-  library: [['pipeline', 'Review'], ['calendar', 'Calendar & ideas'], ['analytics', 'Analytics']],
+  review: [['pipeline', 'Review']],
+  calendar: [['calendar', 'Calendar']],
+  analytics: [['analytics', 'Analytics']],
   readiness: [['readiness', 'Production readiness']],
   settings: [['settings', 'Channel setup']]
 };
@@ -998,13 +1017,13 @@ function switchView(view) {
     clip: ['CLIP TO SHORTS', 'Clip'],
     campaign: ['CLIP TO SHORTS', 'Campaign mode adds caption and export checks.'],
     templates: ['TEMPLATE MAKER', 'Repeatable formats, coming soon.'],
-    pipeline: ['LIBRARY', 'Library'],
-    calendar: ['LIBRARY & PUBLISH', 'Plan before you generate.'],
-    analytics: ['LIBRARY & PUBLISH', 'Turn results into the next move.'],
+    pipeline: ['REVIEW QUEUE', 'Every video, its status, and its next step.'],
+    calendar: ['PUBLISHING PLAN', 'Plan approved releases and promising ideas.'],
+    analytics: ['PERFORMANCE', 'Turn real channel results into a next move.'],
     readiness: ['PRODUCTION READINESS', 'Verify before autonomy runs.'],
     settings: ['CHANNEL GUARDRAILS', 'Make every agent sound like you.']
   };
-  const titles = {   overview: 'Home', pipeline: 'Library', clip: 'Clip', campaign: 'Clip', templates: 'Template Maker', calendar: 'Calendar & ideas', operator: 'Create', readiness: 'Checks', analytics: 'Analytics', settings: 'Settings' };
+  const titles = {   overview: 'Home', pipeline: 'Review', clip: 'Clip', campaign: 'Clip', templates: 'Template Maker', calendar: 'Calendar', operator: 'Create', readiness: 'Checks', analytics: 'Analytics', settings: 'Settings' };
   const [eyebrowText, titleText] = viewMeta[view] || viewMeta.overview;
   const eyebrow = $('#view-eyebrow');
   const title = $('#view-title');
@@ -1016,7 +1035,6 @@ function switchView(view) {
   const room = roomOfView(view);
   document.body.dataset.room = room;
   $$('.nav-item').forEach(item => item.classList.toggle('active', item.dataset.room === room));
-  $$('.header-view-button').forEach(item => item.classList.toggle('active', item.dataset.view === view));
   renderRoomTabs(room, view);
   $$('.view').forEach(item => item.classList.toggle('active', item.id === `${view}-view`));
   location.hash = view;
@@ -1028,7 +1046,7 @@ function selectOptions(options, selected) {
   ).join('');
 }
 
-// ===== ROOM 4 · LIBRARY & PUBLISH · review dialog (sources, scenes, preview) =====
+// ===== REVIEW · review dialog (sources, scenes, preview) =====
 function renderSourceEditor(source = {}, disabled = false) {
   return `<article class="provenance-item" data-provenance-source data-id="${escapeHTML(source.id || '')}" data-published-at="${escapeHTML(source.publishedAt || '')}" data-accessed-at="${escapeHTML(source.accessedAt || '')}">
     <div class="provenance-item-heading"><strong>Research source</strong><button type="button" class="text-button danger-text" data-remove-provenance ${disabled ? 'disabled' : ''}>Remove</button></div>
@@ -1193,7 +1211,7 @@ function renderShortsStudio(item) {
 }
 
 
-// ===== ROOM 4 · LIBRARY & PUBLISH · preview player and content actions =====
+// ===== REVIEW · preview player and content actions =====
 function setupPreviewPlayer() {
   const player = $('#production-preview-player');
   if (!player) return;
@@ -2344,7 +2362,7 @@ document.querySelectorAll('[data-template]').forEach(button => {
     showGenerateDialog();
   });
 });
-// ===== ROOM 4 · LIBRARY & PUBLISH · ideas and pipeline filter =====
+// ===== CONTENT VIEWS · ideas and review filter =====
 $('#add-idea-button').addEventListener('click', () => $('#idea-dialog').showModal());
 $('#refresh-button')?.addEventListener('click', () => refreshDashboard());
 $('#pipeline-filter').addEventListener('change', () => renderPipeline(ui.state?.pipeline || []));
