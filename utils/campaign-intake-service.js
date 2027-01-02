@@ -11,13 +11,41 @@ const { QuickClipService } = require('./quick-clip-service');
 
 // Saved paths always use "/" so a config written on Windows also works elsewhere.
 const toPosix = value => String(value || '').replaceAll('\\', '/');
+const listValues = (value, { hashtags = false, maximum = 100 } = {}) => {
+  const values = Array.isArray(value) ? value : (typeof value === 'string' ? value.split(/[,\n]+/) : []);
+  const seen = new Set();
+  const result = [];
+  for (const value of values) {
+    const item = String(value).trim();
+    const normalized = hashtags ? item.replace(/^#/, '') : item;
+    if (!normalized || seen.has(normalized.toLowerCase())) continue;
+    seen.add(normalized.toLowerCase());
+    result.push(normalized);
+    if (result.length === maximum) break;
+  }
+  return result;
+};
+const flagNames = value => Array.isArray(value)
+  ? value
+  : Object.entries(value || {}).filter(([, enabled]) => enabled === true).map(([flag]) => flag);
+const DEFAULT_BANNED_AI_VISUAL_FLAGS = [
+  'aiVisuals', 'aiGeneratedVisuals', 'containsAIGeneratedVisuals',
+  'containsSyntheticMedia', 'syntheticVisuals'
+];
 
 const DEFAULT_CAMPAIGN = {
   id: 'new-campaign',
   name: 'New campaign',
   approvedFolder: 'data/campaigns/new-campaign/approved-footage',
   allowedExtensions: ['.mp4', '.mov', '.mxf', '.m4v'],
-  requiredPhrases: []
+  requiredPhrases: [],
+  allowedFootageIds: [],
+  allowedAudioIds: ['original'],
+  requiredHashtags: [],
+  requiredTags: [],
+  bannedAiVisualFlags: DEFAULT_BANNED_AI_VISUAL_FLAGS,
+  aspectRatio: '9:16',
+  maxDuration: 30
 };
 const MAX_CAMPAIGN_UPLOAD_BYTES = 2 * 1024 ** 3;
 
@@ -38,6 +66,10 @@ class CampaignIntakeService {
     const name = String(input.name || '').trim();
     const id = String(input.id || name).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
     if (!name || !id) throw this.invalid('Campaign name is required');
+    const maxDuration = input.maxDuration === undefined ? 30 : Number(input.maxDuration);
+    if (!Number.isFinite(maxDuration) || maxDuration <= 0 || maxDuration > 30) {
+      throw this.invalid('Campaign maximum duration must be greater than 0 and no more than 30 seconds');
+    }
     const config = await this.readConfig();
     if (config.campaigns.some(campaign => campaign.id === id)) throw this.invalid('A campaign with that ID already exists');
     const campaign = {
@@ -48,7 +80,14 @@ class CampaignIntakeService {
       requiredPhrases: Array.isArray(input.requiredPhrases) ? input.requiredPhrases.map(value => String(value).trim()).filter(Boolean).slice(0, 20) : [],
       captionPhrase: String(input.captionPhrase || '').trim().slice(0, 500),
       requiredMention: String(input.requiredMention || '').trim().slice(0, 100),
-      maxHashtags: Math.max(1, Math.min(10, Number(input.maxHashtags) || 4))
+      maxHashtags: Math.max(1, Math.min(10, Number(input.maxHashtags) || 4)),
+      allowedFootageIds: listValues(input.allowedFootageIds),
+      allowedAudioIds: listValues(input.allowedAudioIds === undefined ? ['original'] : input.allowedAudioIds),
+      requiredHashtags: listValues(input.requiredHashtags, { hashtags: true, maximum: 20 }),
+      requiredTags: listValues(input.requiredTags, { maximum: 50 }),
+      bannedAiVisualFlags: listValues(input.bannedAiVisualFlags === undefined ? DEFAULT_BANNED_AI_VISUAL_FLAGS : input.bannedAiVisualFlags),
+      aspectRatio: String(input.aspectRatio || '9:16').trim(),
+      maxDuration
     };
     config.campaigns.push(campaign);
     config.activeCampaignId = id;
@@ -315,8 +354,6 @@ class CampaignIntakeService {
     if (!metadata.video || !metadata.width || !metadata.height) throw this.invalid('Approved source must contain a usable video picture');
     if (!metadata.audio) throw this.invalid('Approved source must contain original audio');
     if (startSeconds < 0 || startSeconds + duration > metadata.duration + 0.05) throw this.invalid('Clip window is outside the approved source duration');
-    const outputDir = path.resolve(this.rootDir, 'data', 'campaigns', campaignId, 'clips');
-    await fs.mkdir(outputDir, { recursive: true });
     const caption = input.postCaption === undefined
       ? this.generateCaption(campaign, input)
       : { text: String(input.postCaption || '').trim(), validation: this.validateCaption(campaign, input.postCaption) };
@@ -327,6 +364,31 @@ class CampaignIntakeService {
       throw error;
     }
     const postCaption = caption.text;
+    const briefInput = input.brief && typeof input.brief === 'object' ? input.brief : {};
+    const brief = {
+      ...asset,
+      ...briefInput,
+      ...input,
+      assetId: asset.id,
+      audioId: input.audioId ?? briefInput.audioId ?? asset.audioId ?? 'original',
+      tags: listValues(input.tags ?? briefInput.tags ?? campaign.requiredTags, { maximum: 100 }),
+      postCaption,
+      aspectRatio: input.aspectRatio || briefInput.aspectRatio || '9:16',
+      duration
+    };
+    const requestedFlags = new Set([
+      ...flagNames(asset.aiVisualFlags),
+      ...flagNames(briefInput.aiVisualFlags),
+      ...flagNames(input.aiVisualFlags)
+    ]);
+    brief.aiVisualFlags = (campaign.bannedAiVisualFlags || DEFAULT_BANNED_AI_VISUAL_FLAGS)
+      .filter(flag => asset[flag] === true || brief[flag] === true || requestedFlags.has(flag));
+    const briefValidation = this.validateExportBrief(campaign, brief);
+    this.throwBriefValidation(briefValidation);
+    const outputDir = path.resolve(this.rootDir, 'data', 'campaigns', campaignId, 'clips');
+    await fs.mkdir(outputDir, { recursive: true });
+    const aiVisualFlags = (campaign.bannedAiVisualFlags || DEFAULT_BANNED_AI_VISUAL_FLAGS)
+      .filter(flag => brief[flag] === true || brief.aiVisualFlags.includes(flag));
     const subtitleText = String(input.subtitleText || '').trim();
     const requiredPhrases = (campaign.requiredPhrases || []).map(phrase => String(phrase).trim()).filter(Boolean);
     const campaignCaptions = this.timedCaptions(subtitleText, duration).concat(
@@ -393,6 +455,9 @@ class CampaignIntakeService {
       format: '9:16',
       originalAudioOnly: true,
       addedMusic: false,
+      audioId: brief.audioId,
+      tags: brief.tags,
+      aiVisualFlags,
       rightsConfirmed: asset.rightsConfirmed,
       rightsConfirmedAt: asset.rightsConfirmedAt,
       provider: this.mediaProvider.describe(),
@@ -424,7 +489,14 @@ class CampaignIntakeService {
           captionText: proposal.captionText || input.captionText
         }));
       } catch (error) {
-        failures.push({ proposalId: proposal.id || null, startSeconds: proposal.startSeconds, duration: proposal.duration, error: error.message });
+        failures.push({
+          proposalId: proposal.id || null,
+          startSeconds: proposal.startSeconds,
+          duration: proposal.duration,
+          error: error.message,
+          ...(error.code && { code: error.code }),
+          ...(error.validation && { validation: error.validation })
+        });
       }
       if (typeof input.onProgress === 'function') await input.onProgress({ completed: index + 1, total: proposals.length, rendered: results.length, failed: failures.length });
     }
@@ -469,7 +541,8 @@ class CampaignIntakeService {
       .filter(Boolean)
       .filter(tag => !['ad', 'advertisement', 'sponsored'].includes(tag.toLowerCase()));
     const maxAdditional = Math.max(0, (campaign.maxHashtags || 4) - 1);
-    const selectedHashtags = [...new Set(hashtags)].slice(0, maxAdditional).map(tag => `#${tag}`);
+    const selectedHashtags = [...new Set([...(campaign.requiredHashtags || []), ...hashtags])]
+      .slice(0, maxAdditional).map(tag => `#${tag.replace(/^#/, '')}`);
     const textParts = [body, mention, exactPhrase].filter(Boolean);
     const text = `${textParts.join('\n\n')}\n\n${disclosure}${selectedHashtags.length ? `\n${selectedHashtags.join(' ')}` : ''}`;
     const validation = this.validateCaption(campaign, text);
@@ -496,11 +569,88 @@ class CampaignIntakeService {
     return { valid: errors.length === 0, errors, disclosure: disclosureIndex >= 0 ? lines[disclosureIndex] : null, hashtagCount: hashtags.length };
   }
 
+  validateExportBrief(campaign, brief = {}) {
+    const errors = [];
+    const add = (code, field, message) => errors.push({ code, field, message });
+    const footageId = String(brief.footageId || brief.assetId || '');
+    const allowedFootageIds = campaign.allowedFootageIds || [];
+    if (!footageId) add('FOOTAGE_ID_REQUIRED', 'assetId', 'An approved footage ID is required');
+    else if (allowedFootageIds.length && !allowedFootageIds.includes(footageId)) {
+      add('FOOTAGE_ID_NOT_ALLOWED', 'assetId', `Footage ID ${footageId} is not allowed for this campaign`);
+    }
+
+    const audioId = String(brief.audioId || 'original');
+    const allowedAudioIds = campaign.allowedAudioIds || ['original'];
+    if (!allowedAudioIds.includes(audioId)) {
+      add('AUDIO_ID_NOT_ALLOWED', 'audioId', `Audio ID ${audioId} is not allowed for this campaign`);
+    }
+    if (audioId !== 'original') {
+      add('AUDIO_ID_UNSUPPORTED', 'audioId', 'Campaign exports currently support only the original source audio');
+    }
+
+    const caption = String(brief.postCaption || brief.captionText || '');
+    const hashtags = new Set((caption.match(/#[\p{L}\p{N}_]+/gu) || []).map(tag => tag.slice(1).toLowerCase()));
+    for (const hashtag of campaign.requiredHashtags || []) {
+      if (!hashtags.has(String(hashtag).replace(/^#/, '').toLowerCase())) {
+        add('REQUIRED_HASHTAG_MISSING', 'postCaption', `Required hashtag #${String(hashtag).replace(/^#/, '')} is missing`);
+      }
+    }
+    const tags = new Set(listValues(brief.tags, { maximum: 100 }).map(tag => tag.toLowerCase()));
+    for (const tag of campaign.requiredTags || []) {
+      if (!tags.has(String(tag).toLowerCase())) add('REQUIRED_TAG_MISSING', 'tags', `Required tag "${tag}" is missing`);
+    }
+
+    const flagged = new Set(flagNames(brief.aiVisualFlags));
+    for (const flag of campaign.bannedAiVisualFlags || DEFAULT_BANNED_AI_VISUAL_FLAGS) {
+      if (brief[flag] === true || flagged.has(flag)) {
+        add('AI_VISUAL_FLAG_BANNED', flag, `Campaign policy prohibits the ${flag} flag`);
+      }
+    }
+
+    const expectedRatio = this.aspectRatioValue(campaign.aspectRatio || '9:16');
+    const actualRatio = brief.width > 0 && brief.height > 0
+      ? Number(brief.width) / Number(brief.height)
+      : this.aspectRatioValue(brief.aspectRatio);
+    if (!Number.isFinite(expectedRatio) || !Number.isFinite(actualRatio) || Math.abs(expectedRatio - actualRatio) > 0.0001) {
+      add('ASPECT_RATIO_MISMATCH', 'aspectRatio', `Expected ${campaign.aspectRatio || '9:16'} aspect ratio`);
+    }
+
+    const duration = Number(brief.duration);
+    const maxDuration = Number(campaign.maxDuration ?? 30);
+    if (!Number.isFinite(maxDuration) || maxDuration <= 0 ||
+      !Number.isFinite(duration) || duration <= 0 || duration > maxDuration + 0.05) {
+      add('MAX_DURATION_EXCEEDED', 'duration', `Duration must be positive and no longer than ${campaign.maxDuration ?? 30} seconds`);
+    }
+    return { valid: errors.length === 0, errors };
+  }
+
+  aspectRatioValue(value) {
+    const match = String(value || '').trim().match(/^(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)$/);
+    return match ? Number(match[1]) / Number(match[2]) : NaN;
+  }
+
+  throwBriefValidation(validation) {
+    if (validation.valid) return;
+    const error = this.invalid('Campaign export brief failed validation');
+    error.status = 422;
+    error.code = 'CAMPAIGN_BRIEF_INVALID';
+    error.validation = validation;
+    throw error;
+  }
+
   async exportPackage(campaignId, input = {}) {
     const config = await this.readConfig();
     const campaign = this.requireCampaign(campaignId, config);
-    const report = await this.reviewPackage(campaignId, input);
     const clip = await this.readClipManifest(campaignId, input.outputPath);
+    const media = await this.mediaProvider.probe(path.resolve(this.rootDir, clip.outputPath));
+    const validation = this.validateExportBrief(campaign, {
+      ...clip,
+      width: media.width,
+      height: media.height,
+      duration: media.duration
+    });
+    this.throwBriefValidation(validation);
+    const report = await this.reviewPackage(campaignId, input);
     const outputDir = path.resolve(this.rootDir, 'data', 'campaigns', campaignId, 'exports', path.basename(clip.outputPath, '.mp4'));
     await fs.mkdir(outputDir, { recursive: true });
     const reportPath = path.join(outputDir, 'compliance-report.json');
@@ -532,6 +682,8 @@ class CampaignIntakeService {
       logo: clip.logoPath,
       generatedClip: clip.outputPath,
       captions: clip.captionsPath,
+      audioId: clip.audioId,
+      tags: clip.tags || [],
       provider: clip.provider || null
     }, null, 2));
     return { campaignId, packageId: path.basename(outputDir), passed: true, files: { ...platformFiles, caption: toPosix(path.relative(this.rootDir, captionPath)), captions: toPosix(path.relative(this.rootDir, captionsPath)), complianceReport: toPosix(path.relative(this.rootDir, reportPath)), provenance: toPosix(path.relative(this.rootDir, provenancePath)) }, report };
@@ -581,6 +733,12 @@ class CampaignIntakeService {
     const captionsPath = clip.captionsPath ? path.resolve(this.rootDir, clip.captionsPath) : '';
     const captionsInsideCampaign = captionsPath.startsWith(`${clipsRoot}${path.sep}`);
     const hasTimedCaptions = captionsInsideCampaign && await this.exists(captionsPath);
+    const briefValidation = this.validateExportBrief(campaign, {
+      ...clip,
+      width: metadata.width,
+      height: metadata.height,
+      duration: metadata.duration
+    });
     const checks = [
       { id: 'approved_source', label: 'Approved source asset only', passed: sourceInsideFolder && Boolean(sourceMatchesAsset) },
       { id: 'rights_confirmation', label: 'Rights confirmation recorded', passed: clip.rightsConfirmed === true && Boolean(clip.rightsConfirmedAt) && sourceAsset?.rightsConfirmed === true && Boolean(sourceAsset.rightsConfirmedAt) },
@@ -590,6 +748,7 @@ class CampaignIntakeService {
       { id: 'vertical', label: '9:16 format', passed: metadata.width === 1080 && metadata.height === 1920 },
       { id: 'minimum_duration', label: 'Minimum 10 seconds', passed: metadata.duration >= 10 },
       { id: 'maximum_duration', label: 'Maximum 30 seconds', passed: metadata.duration <= 30.1 },
+      { id: 'campaign_export_brief', label: 'Campaign export brief', passed: briefValidation.valid },
       { id: 'valid_mp4', label: 'Valid MP4 with video and audio', passed: metadata.video && metadata.audio },
       { id: 'ad_banner', label: '#ad in video banner', passed: /#ad\b/i.test(String(clip.banner || '')) },
       { id: 'english_captions', label: 'English captions present', passed: /[A-Za-z]/.test(caption) && !/[\u0400-\u04FF\u4E00-\u9FFF]/.test(caption) },
@@ -642,7 +801,24 @@ class CampaignIntakeService {
   }
 
   describe(campaignId, campaign) {
-    return { id: campaignId, name: campaign.name, approvedFolder: campaign.approvedFolder, allowedExtensions: campaign.allowedExtensions, requiredPhrases: campaign.requiredPhrases || [], captionPhrase: campaign.captionPhrase || '', requiredMention: campaign.requiredMention || '', maxHashtags: campaign.maxHashtags || 4, logoPath: campaign.logoPath || null };
+    return {
+      id: campaignId,
+      name: campaign.name,
+      approvedFolder: campaign.approvedFolder,
+      allowedExtensions: campaign.allowedExtensions,
+      requiredPhrases: campaign.requiredPhrases || [],
+      captionPhrase: campaign.captionPhrase || '',
+      requiredMention: campaign.requiredMention || '',
+      maxHashtags: campaign.maxHashtags || 4,
+      allowedFootageIds: campaign.allowedFootageIds || [],
+      allowedAudioIds: campaign.allowedAudioIds || ['original'],
+      requiredHashtags: campaign.requiredHashtags || [],
+      requiredTags: campaign.requiredTags || [],
+      bannedAiVisualFlags: campaign.bannedAiVisualFlags || DEFAULT_BANNED_AI_VISUAL_FLAGS,
+      aspectRatio: campaign.aspectRatio || '9:16',
+      maxDuration: campaign.maxDuration ?? 30,
+      logoPath: campaign.logoPath || null
+    };
   }
 
   requireCampaign(campaignId, config) {
@@ -661,7 +837,14 @@ class CampaignIntakeService {
       const campaigns = (Array.isArray(config.campaigns) ? config.campaigns : []).map(campaign => ({
         ...campaign,
         approvedFolder: toPosix(campaign.approvedFolder),
-        ...(campaign.logoPath ? { logoPath: toPosix(campaign.logoPath) } : {})
+        ...(campaign.logoPath ? { logoPath: toPosix(campaign.logoPath) } : {}),
+        allowedFootageIds: listValues(campaign.allowedFootageIds),
+        allowedAudioIds: listValues(campaign.allowedAudioIds === undefined ? ['original'] : campaign.allowedAudioIds),
+        requiredHashtags: listValues(campaign.requiredHashtags, { hashtags: true, maximum: 20 }),
+        requiredTags: listValues(campaign.requiredTags, { maximum: 50 }),
+        bannedAiVisualFlags: listValues(campaign.bannedAiVisualFlags === undefined ? DEFAULT_BANNED_AI_VISUAL_FLAGS : campaign.bannedAiVisualFlags),
+        aspectRatio: String(campaign.aspectRatio || '9:16').trim(),
+        maxDuration: campaign.maxDuration === undefined ? 30 : Number(campaign.maxDuration)
       }));
       return { activeCampaignId: config.activeCampaignId, campaigns };
     } catch (error) {

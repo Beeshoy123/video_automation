@@ -1,4 +1,5 @@
-const { FONTS, RIGHT_TO_LEFT, fontFor, wordBounds } = require('./framing');
+const framing = require('./framing');
+const { FONTS, RIGHT_TO_LEFT, fontFor, wordBounds } = framing;
 
 const FONT = FONTS.latin.name;
 const FONT_BOX = FONTS.latin.box;
@@ -63,13 +64,23 @@ function captionsForClip(captions, startSeconds, duration) {
     .sort((a, b) => a.start - b.start);
 }
 
+function safeCaptionY(value, text, size) {
+  const requested = Number(value);
+  const safe = framing.safeArea();
+  const margin = Math.min(Math.round(size * fontFor(text).box / 2), safe.height / 2);
+  const top = safe.top + margin;
+  const bottom = safe.bottom - margin;
+  const y = Number.isFinite(requested) ? requested : 74;
+  return Math.max(top, Math.min(bottom, framing.OUTPUT_HEIGHT * y / 100));
+}
+
 function buildAss({ captions = [], startSeconds = 0, duration, captionStyle = 'pop', captionSize = 68, captionY = 74, bannerY = (110 / 1920) * 100, banner = '', watermark = '' }) {
   const look = STYLE_LOOK[captionStyle] || STYLE_LOOK.pop;
   const events = [];
   const add = (start, end, style, text) => events.push(`Dialogue: 0,${assTime(start)},${assTime(end)},${style},,0,0,0,,${text}`);
 
   for (const caption of captionsForClip(captions, startSeconds, duration)) {
-    const position = `{\\an5\\pos(540,${Math.round(1920 * (caption.y ?? captionY) / 100)})${captionStyle === 'neon' ? '\\blur8' : ''}}`;
+    const position = `{\\an5\\pos(${framing.OUTPUT_WIDTH / 2},${Math.round(safeCaptionY(caption.y ?? captionY, caption.text, captionSize))})${captionStyle === 'neon' ? '\\blur8' : ''}}`;
     const words = caption.text.split(' ');
     if (captionStyle !== 'pop' || RIGHT_TO_LEFT.test(caption.text)) {
       add(caption.start, caption.end, 'Caption', position + fontTag(caption.text, captionSize) + caption.text);

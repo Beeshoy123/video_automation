@@ -90,10 +90,18 @@
   const round1 = value => Math.round(value * 10) / 10;
   const fail = error => showToast(error.message || String(error), 'error');
   const renderError = error => {
-    const message = error.message || String(error);
+    const data = error.data || {};
+    const code = data.code || error.code;
+    const issues = data.validation?.errors;
+    const details = Array.isArray(issues) ? issues.map(issue => issue.message).filter(Boolean) : [];
+    const message = [
+      error.message || String(error),
+      ...(code ? [`Code: ${code}`] : []),
+      ...details
+    ].join(' · ');
     q('#qc-render-error').textContent = message;
     q('#qc-render-error').classList.remove('hidden');
-    fail(error);
+    showToast(message, 'error');
   };
   const clearRenderError = () => {
     q('#qc-render-error').textContent = '';
@@ -1222,7 +1230,11 @@
         ({ job } = await api(`/api/clips/jobs/${encodeURIComponent(job.id)}`));
       }
       remember('job', null);
-      if (job.status !== 'done') throw new Error(job.error || 'Render failed');
+      if (job.status !== 'done') {
+        const error = new Error(job.error || 'Render failed');
+        error.data = { code: job.code, validation: job.validation };
+        throw error;
+      }
       showToast('Clip ready. Download it below.');
       await loadSources();
     } catch (error) {

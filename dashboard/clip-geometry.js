@@ -18,11 +18,22 @@
   // layout: fill (crop to 9:16), blur or fit (whole picture, blurred or black around it).
   // panX 0-100 moves left to right. zoom 1-2 enlarges the picture.
   function frame(sourceWidth, sourceHeight, { layout = 'fill', zoom = 1, panX = 50 } = {}) {
+    if (!Number.isFinite(sourceWidth) || sourceWidth <= 0 ||
+      !Number.isFinite(sourceHeight) || sourceHeight <= 0) {
+      throw new RangeError('Source dimensions must be finite positive numbers');
+    }
+    if (!Number.isFinite(zoom) || zoom <= 0 || !Number.isFinite(panX)) {
+      throw new RangeError('Zoom must be positive and panX must be finite');
+    }
     const fill = layout === 'fill';
     const pick = fill ? Math.max : Math.min;
     const scale = pick(OUTPUT_WIDTH / sourceWidth, OUTPUT_HEIGHT / sourceHeight) * zoom;
     let width = even(sourceWidth * scale);
     let height = even(sourceHeight * scale);
+    if (!Number.isFinite(width) || !Number.isFinite(height) ||
+      width > Number.MAX_SAFE_INTEGER || height > Number.MAX_SAFE_INTEGER) {
+      throw new RangeError('Scaled source dimensions exceed the safe range');
+    }
     if (fill) {
       width = Math.max(OUTPUT_WIDTH, width);
       height = Math.max(OUTPUT_HEIGHT, height);

@@ -17,7 +17,12 @@ function registerClipRoutes({ app, quickClips, campaignIntake, requireAPIKey }) 
     jobs.set(job.id, job);
     while (jobs.size > 100) jobs.delete(jobs.keys().next().value);
   };
-  const fail = (res, error) => res.status(error.status || 500).json({ success: false, error: error.message });
+  const fail = (res, error) => res.status(error.status || 500).json({
+    success: false,
+    error: error.message,
+    ...(error.code && { code: error.code }),
+    ...(error.validation && { validation: error.validation })
+  });
   const handle = action => async (req, res) => {
     try { await action(req, res); } catch (error) { if (!res.headersSent) fail(res, error); }
   };
@@ -132,7 +137,11 @@ function registerClipRoutes({ app, quickClips, campaignIntake, requireAPIKey }) 
     track(job);
     task.then(
       result => Object.assign(job, { status: 'done', progress: 100, result }),
-      error => Object.assign(job, { status: 'failed', error: error.message })
+      error => Object.assign(job, {
+        status: 'failed', error: error.message,
+        ...(error.code && { code: error.code }),
+        ...(error.validation && { validation: error.validation })
+      })
     );
     res.status(202).json({ success: true, job });
   }));

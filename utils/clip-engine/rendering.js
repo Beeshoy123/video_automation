@@ -5,6 +5,8 @@ const framing = require('./framing');
 const { buildAss } = require('./captions');
 const geometry = require('../../dashboard/clip-geometry');
 
+const LOUDNESS_FILTER = 'loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000';
+
 function escapeFilterPath(value) {
   return String(value).replaceAll('\\', '/').replaceAll(':', '\\:').replaceAll("'", "\\'");
 }
@@ -99,17 +101,22 @@ async function renderClip({ sourceId, source, settings, folder, fontsDir, run, o
       })
     }
     : settings;
-  const hasAudio = merged.length > 0 && Boolean(source.hasAudio);
+  const hasAudio = Boolean(source.hasAudio);
   await fs.promises.writeFile(path.join(folder, assFile), buildAss({ ...output, startSeconds: settings.start }));
   const fontsPath = path.relative(folder, fontsDir).replaceAll('\\', '/');
   let filter = buildFilter(source, output, { assFile, fontsDir: fontsPath, logoInput: Boolean(settings.logoPath) });
-  if (merged.length) filter = joinParts(parts, hasAudio) + filter.replace('[0:v]', '[joined]');
+  if (merged.length) {
+    filter = joinParts(parts, hasAudio) + filter.replace('[0:v]', '[joined]');
+    if (hasAudio) filter += `;[sound]${LOUDNESS_FILTER}[normalized]`;
+  } else if (hasAudio) {
+    filter += `;[0:a:0]${LOUDNESS_FILTER}[normalized]`;
+  }
   const args = [
     '-y', '-v', 'error', '-nostats', '-progress', 'pipe:1',
     '-ss', String(settings.start), '-t', String(settings.duration), '-i', source.file,
     ...(settings.logoPath ? ['-loop', '1', '-i', settings.logoPath] : []),
     '-filter_complex', filter,
-    '-map', '[out]', '-map', hasAudio ? '[sound]' : '0:a:0?', '-map_metadata', '-1', '-t', String(length),
+    '-map', '[out]', '-map', hasAudio ? '[normalized]' : '0:a:0?', '-map_metadata', '-1', '-t', String(length),
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
     '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-movflags', '+faststart', partFile
   ];
@@ -149,4 +156,4 @@ async function frameThumbnail({ filePath, time, run }) {
   return `data:image/jpeg;base64,${Buffer.concat(chunks).toString('base64')}`;
 }
 
-module.exports = { buildFilter, panExpression, removeLeftovers, renderClip, frameThumbnail };
+module.exports = { LOUDNESS_FILTER, buildFilter, panExpression, removeLeftovers, renderClip, frameThumbnail };

@@ -15,6 +15,7 @@ const tighten = require('./clip-engine/tighten');
 const { findSceneMoments } = require('./clip-engine/scene-finding');
 const { findScoreMoments } = require('./clip-engine/scoreboard-finding');
 const speechFinding = require('./clip-engine/speech-finding');
+const { DEFAULT_OVERLAP_THRESHOLD, findDuplicateRange } = require('./clip-engine/source-time-ranges');
 const { AITextService } = require('./ai-text-service');
 
 const EXTENSIONS = ['.mp4', '.mov', '.m4v', '.webm'];
@@ -38,6 +39,8 @@ class QuickClipService {
     this.whisperModelPath = options.whisperModelPath;
     this.db = options.db || null;
     this.aiTextService = options.aiTextService || null;
+    this.rangeOverlapThreshold = options.rangeOverlapThreshold ?? DEFAULT_OVERLAP_THRESHOLD;
+    this.renderLocks = new Map();
   }
 
   ffmpegPath() {
@@ -445,15 +448,63 @@ class QuickClipService {
     if (source.campaignId || source.campaignAssetId) throw invalid('Campaign footage must render through campaign compliance checks', 403);
     const settings = this.cleanSettings(source, input);
     const folder = this.folder(sourceId);
-    return rendering.renderClip({
-      sourceId,
-      source,
-      settings,
-      folder,
-      fontsDir: this.fontsDir,
-      run: this.run.bind(this),
-      onProgress
+    return this.withSourceRenderLock(sourceId, async () => {
+      const rangesPath = path.join(folder, 'clip-ranges.json');
+      let ranges = [];
+      try {
+        ranges = JSON.parse(await fs.promises.readFile(rangesPath, 'utf8'));
+        if (!Array.isArray(ranges)) throw new Error('Clip range index must contain an array');
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+      const range = { sourceId, start: settings.start, end: settings.start + settings.duration };
+      while (true) {
+        const duplicate = findDuplicateRange(range, ranges, this.rangeOverlapThreshold);
+        if (!duplicate) break;
+        if (!duplicate.result || !CLIP_FILE.test(String(duplicate.result.file))) {
+          throw new Error('Clip range index contains a duplicate without a valid rendered clip');
+        }
+        try {
+          await fs.promises.access(this.clipPath(sourceId, duplicate.result.file));
+          return { ...duplicate.result, duplicate: true };
+        } catch (error) {
+          if (error.code !== 'ENOENT') throw error;
+          ranges = ranges.filter(rangeEntry => rangeEntry !== duplicate);
+        }
+      }
+
+      const result = await rendering.renderClip({
+        sourceId,
+        source,
+        settings,
+        folder,
+        fontsDir: this.fontsDir,
+        run: this.run.bind(this),
+        onProgress
+      });
+      const temporaryPath = `${rangesPath}.${crypto.randomUUID()}.tmp`;
+      try {
+        await fs.promises.writeFile(temporaryPath, JSON.stringify([...ranges, { ...range, result }], null, 2));
+        await fs.promises.rename(temporaryPath, rangesPath);
+      } finally {
+        await fs.promises.rm(temporaryPath, { force: true });
+      }
+      return result;
     });
+  }
+
+  async withSourceRenderLock(sourceId, render) {
+    const previous = this.renderLocks.get(sourceId) || Promise.resolve();
+    let release;
+    const current = new Promise(resolve => { release = resolve; });
+    this.renderLocks.set(sourceId, current);
+    await previous;
+    try {
+      return await render();
+    } finally {
+      release();
+      if (this.renderLocks.get(sourceId) === current) this.renderLocks.delete(sourceId);
+    }
   }
 
   // Files from a render that was cut off (app closed mid-way). Renders run one at a time.

@@ -11,7 +11,22 @@
         ".mxf",
         ".m4v"
       ],
-      "requiredPhrases": []
+      "requiredPhrases": [],
+      "allowedFootageIds": [],
+      "allowedAudioIds": [
+        "original"
+      ],
+      "requiredHashtags": [],
+      "requiredTags": [],
+      "bannedAiVisualFlags": [
+        "aiVisuals",
+        "aiGeneratedVisuals",
+        "containsAIGeneratedVisuals",
+        "containsSyntheticMedia",
+        "syntheticVisuals"
+      ],
+      "aspectRatio": "9:16",
+      "maxDuration": 30
     }
   ]
 }

@@ -158,14 +158,22 @@ function registerOperatorRoutes(context) {
   app.post('/api/campaigns/:campaignId/clips/render', protect, async (req, res) => {
     try {
       return res.status(201).json({ success: true, result: await campaignIntake.renderClip(req.params.campaignId, req.body || {}) });
-    } catch (error) { return res.status(error.status || 500).json({ success: false, error: error.message }); }
+    } catch (error) {
+      return res.status(error.status || 500).json({
+        success: false, error: error.message, code: error.code, validation: error.validation
+      });
+    }
   });
 
   app.post('/api/campaigns/:campaignId/clips/render-batch', protect, async (req, res) => {
     try {
       const job = await startCampaignRenderJob(req.params.campaignId, req.body || {});
       return res.status(202).json({ success: true, job });
-    } catch (error) { return res.status(error.status || 500).json({ success: false, error: error.message }); }
+    } catch (error) {
+      return res.status(error.status || 500).json({
+        success: false, error: error.message, code: error.code, validation: error.validation
+      });
+    }
   });
 
   app.get('/api/campaigns/:campaignId/jobs/:jobId', async (req, res) => {
@@ -179,7 +187,12 @@ function registerOperatorRoutes(context) {
       const result = await campaignIntake.exportPackage(req.params.campaignId, req.body || {});
       const tracker = await campaignTracker.createPlatformPosts(req.params.campaignId, result.packageId);
       return res.status(201).json({ success: true, result, tracker });
-    } catch (error) { return res.status(error.status || 500).json({ success: false, error: error.message, code: error.code, report: error.report }); }
+    } catch (error) {
+      return res.status(error.status || 500).json({
+        success: false, error: error.message, code: error.code,
+        validation: error.validation, report: error.report
+      });
+    }
   });
 
   app.get('/api/campaigns/:campaignId/exports/:packageId/:fileName', async (req, res) => {

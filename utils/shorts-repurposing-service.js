@@ -190,7 +190,7 @@ class ShortsRepurposingService {
       }));
       const rendered = await rendering.renderClip({
         sourceId: clip.id,
-        source: { file: sourceVideo, width: source.width, height: source.height },
+        source: { file: sourceVideo, width: source.width, height: source.height, hasAudio: source.audio },
         settings: {
           start: clip.startSeconds,
           duration: clip.duration,
