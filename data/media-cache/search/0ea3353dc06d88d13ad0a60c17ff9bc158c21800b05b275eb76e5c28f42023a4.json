@@ -1,0 +1,67 @@
+{
+  "provider": "pexels",
+  "query": "modern nuclear power plant exterior",
+  "params": {
+    "orientation": "portrait",
+    "size": "medium",
+    "per_page": 5
+  },
+  "fetchedAt": 1791210170284,
+  "results": [
+    {
+      "provider": "pexels",
+      "assetId": "33785468",
+      "sourcePage": "https://www.pexels.com/video/aerial-drone-view-of-rooppur-nuclear-plant-33785468/",
+      "creator": "Sarowar Hussain",
+      "query": "modern nuclear power plant exterior",
+      "duration": 44,
+      "width": 1440,
+      "height": 2560,
+      "url": "https://videos.pexels.com/video-files/33785468/14340547_1440_2560_30fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "35799050",
+      "sourcePage": "https://www.pexels.com/video/industrial-facility-with-cooling-towers-in-sunlight-35799050/",
+      "creator": "Mumtaz  Niazi",
+      "query": "modern nuclear power plant exterior",
+      "duration": 12,
+      "width": 1440,
+      "height": 2560,
+      "url": "https://videos.pexels.com/video-files/35799050/15177778_1440_2560_30fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "36970579",
+      "sourcePage": "https://www.pexels.com/video/workers-at-industrial-power-plant-site-36970579/",
+      "creator": "Mumtaz  Niazi",
+      "query": "modern nuclear power plant exterior",
+      "duration": 11,
+      "width": 1440,
+      "height": 2560,
+      "url": "https://videos.pexels.com/video-files/36970579/15662733_1440_2560_30fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "15536876",
+      "sourcePage": "https://www.pexels.com/video/time-lapse-of-cooling-towers-emitting-water-vapor-15536876/",
+      "creator": "Yauheni Anhaliuk",
+      "query": "modern nuclear power plant exterior",
+      "duration": 21,
+      "width": 1080,
+      "height": 1920,
+      "url": "https://videos.pexels.com/video-files/15536876/15536876-hd_1080_1920_30fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "27412952",
+      "sourcePage": "https://www.pexels.com/video/a-nuclear-power-plant-is-seen-from-a-road-27412952/",
+      "creator": "Harish R",
+      "query": "modern nuclear power plant exterior",
+      "duration": 5,
+      "width": 1080,
+      "height": 1920,
+      "url": "https://videos.pexels.com/video-files/27412952/12138531_1080_1920_30fps.mp4"
+    }
+  ]
+}

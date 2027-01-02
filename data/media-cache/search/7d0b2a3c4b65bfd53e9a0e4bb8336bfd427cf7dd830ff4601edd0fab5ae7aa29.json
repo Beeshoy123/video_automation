@@ -1,0 +1,67 @@
+{
+  "provider": "pexels",
+  "query": "person interacting with holographic interface",
+  "params": {
+    "orientation": "portrait",
+    "size": "medium",
+    "per_page": 5
+  },
+  "fetchedAt": 1791210210050,
+  "results": [
+    {
+      "provider": "pexels",
+      "assetId": "8764795",
+      "sourcePage": "https://www.pexels.com/video/a-woman-wearing-a-vr-headset-and-headphones-8764795/",
+      "creator": "Michelangelo Buonarroti",
+      "query": "person interacting with holographic interface",
+      "duration": 28,
+      "width": 2160,
+      "height": 3840,
+      "url": "https://videos.pexels.com/video-files/8764795/8764795-uhd_2160_3840_25fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "8764793",
+      "sourcePage": "https://www.pexels.com/video/a-woman-using-a-futuristic-tablet-8764793/",
+      "creator": "Michelangelo Buonarroti",
+      "query": "person interacting with holographic interface",
+      "duration": 27,
+      "width": 2160,
+      "height": 3840,
+      "url": "https://videos.pexels.com/video-files/8764793/8764793-uhd_2160_3840_25fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "5473981",
+      "sourcePage": "https://www.pexels.com/video/reflection-of-codes-in-a-woman-5473981/",
+      "creator": "cottonbro studio",
+      "query": "person interacting with holographic interface",
+      "duration": 25,
+      "width": 2160,
+      "height": 4096,
+      "url": "https://videos.pexels.com/video-files/5473981/5473981-uhd_2160_4096_25fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "7989872",
+      "sourcePage": "https://www.pexels.com/video/close-up-of-a-touchscreen-tv-7989872/",
+      "creator": "Mikhail Nilov",
+      "query": "person interacting with holographic interface",
+      "duration": 15,
+      "width": 1080,
+      "height": 1920,
+      "url": "https://videos.pexels.com/video-files/7989872/7989872-hd_1080_1920_25fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "7547769",
+      "sourcePage": "https://www.pexels.com/video/woman-playing-a-virtual-reality-game-7547769/",
+      "creator": "SHVETS production",
+      "query": "person interacting with holographic interface",
+      "duration": 5,
+      "width": 2160,
+      "height": 3840,
+      "url": "https://videos.pexels.com/video-files/7547769/7547769-uhd_2160_3840_25fps.mp4"
+    }
+  ]
+}

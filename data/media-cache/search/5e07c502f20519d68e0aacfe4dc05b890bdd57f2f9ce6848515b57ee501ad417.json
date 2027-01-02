@@ -1,0 +1,67 @@
+{
+  "provider": "pexels",
+  "query": "coding on screen scrolling rapidly",
+  "params": {
+    "orientation": "portrait",
+    "size": "medium",
+    "per_page": 5
+  },
+  "fetchedAt": 1791210262857,
+  "results": [
+    {
+      "provider": "pexels",
+      "assetId": "5377697",
+      "sourcePage": "https://www.pexels.com/video/codes-on-computer-screen-5377697/",
+      "creator": "Tima Miroshnichenko",
+      "query": "coding on screen scrolling rapidly",
+      "duration": 16,
+      "width": 2160,
+      "height": 3840,
+      "url": "https://videos.pexels.com/video-files/5377697/5377697-uhd_2160_3840_25fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "12893579",
+      "sourcePage": "https://www.pexels.com/video/hands-typing-on-laptop-keyboard-12893579/",
+      "creator": "Mizuno K",
+      "query": "coding on screen scrolling rapidly",
+      "duration": 10,
+      "width": 2160,
+      "height": 3840,
+      "url": "https://videos.pexels.com/video-files/12893579/12893579-uhd_2160_3840_24fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "33315117",
+      "sourcePage": "https://www.pexels.com/video/blurred-code-on-computer-monitor-display-33315117/",
+      "creator": "Jakub Zerdzicki",
+      "query": "coding on screen scrolling rapidly",
+      "duration": 9,
+      "width": 2160,
+      "height": 3840,
+      "url": "https://videos.pexels.com/video-files/33315117/14188165_2160_3840_25fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "33314914",
+      "sourcePage": "https://www.pexels.com/video/modern-workspace-with-coding-on-screen-33314914/",
+      "creator": "Jakub Zerdzicki",
+      "query": "coding on screen scrolling rapidly",
+      "duration": 9,
+      "width": 2160,
+      "height": 3840,
+      "url": "https://videos.pexels.com/video-files/33314914/14188117_2160_3840_25fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "34459460",
+      "sourcePage": "https://www.pexels.com/video/colorful-html-code-on-computer-monitor-34459460/",
+      "creator": "Jakub Zerdzicki",
+      "query": "coding on screen scrolling rapidly",
+      "duration": 8,
+      "width": 1080,
+      "height": 1920,
+      "url": "https://videos.pexels.com/video-files/34459460/14601224_1080_1920_25fps.mp4"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "provider": "pexels",
+  "query": "satellite launching into space orbit",
+  "params": {
+    "orientation": "portrait",
+    "size": "medium",
+    "per_page": 5
+  },
+  "fetchedAt": 1791216808019,
+  "results": [
+    {
+      "provider": "pexels",
+      "assetId": "12172207",
+      "sourcePage": "https://www.pexels.com/video/full-moon-on-black-sky-12172207/",
+      "creator": "Yasir Gürbüz",
+      "query": "satellite launching into space orbit",
+      "duration": 30,
+      "width": 1080,
+      "height": 1920,
+      "url": "https://videos.pexels.com/video-files/12172207/12172207-hd_1080_1920_25fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "11455219",
+      "sourcePage": "https://www.pexels.com/video/clouds-covering-moon-11455219/",
+      "creator": "Erhan Dayı",
+      "query": "satellite launching into space orbit",
+      "duration": 30,
+      "width": 1080,
+      "height": 1920,
+      "url": "https://videos.pexels.com/video-files/11455219/11455219-hd_1080_1920_30fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "38690857",
+      "sourcePage": "https://www.pexels.com/video/cinematic-moon-phase-transition-timelapse-38690857/",
+      "creator": "Silent Angel Clicks",
+      "query": "satellite launching into space orbit",
+      "duration": 24,
+      "width": 1080,
+      "height": 1920,
+      "url": "https://videos.pexels.com/video-files/38690857/16435290_1080_1920_30fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "36991057",
+      "sourcePage": "https://www.pexels.com/video/lunar-surface-with-planet-in-background-36991057/",
+      "creator": "Nicola Narracci",
+      "query": "satellite launching into space orbit",
+      "duration": 10,
+      "width": 1080,
+      "height": 1920,
+      "url": "https://videos.pexels.com/video-files/36991057/15670109_1080_1920_30fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "20349219",
+      "sourcePage": "https://www.pexels.com/video/earth-20349219/",
+      "creator": "Iceberg San",
+      "query": "satellite launching into space orbit",
+      "duration": 6,
+      "width": 1080,
+      "height": 1920,
+      "url": "https://videos.pexels.com/video-files/20349219/20349219-hd_1080_1920_30fps.mp4"
+    }
+  ]
+}

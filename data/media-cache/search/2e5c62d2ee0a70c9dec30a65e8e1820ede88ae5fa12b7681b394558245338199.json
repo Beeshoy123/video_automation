@@ -1,0 +1,67 @@
+{
+  "provider": "pexels",
+  "query": "advanced humanoid robot walking",
+  "params": {
+    "orientation": "portrait",
+    "size": "medium",
+    "per_page": 5
+  },
+  "fetchedAt": 1791216764750,
+  "results": [
+    {
+      "provider": "pexels",
+      "assetId": "8087072",
+      "sourcePage": "https://www.pexels.com/video/a-walking-robot-8087072/",
+      "creator": "Pavel Danilyuk",
+      "query": "advanced humanoid robot walking",
+      "duration": 38,
+      "width": 2160,
+      "height": 3840,
+      "url": "https://videos.pexels.com/video-files/8087072/8087072-uhd_2160_3840_25fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "8087073",
+      "sourcePage": "https://www.pexels.com/video/robot-movements-8087073/",
+      "creator": "Pavel Danilyuk",
+      "query": "advanced humanoid robot walking",
+      "duration": 34,
+      "width": 2160,
+      "height": 3840,
+      "url": "https://videos.pexels.com/video-files/8087073/8087073-uhd_2160_3840_25fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "8087025",
+      "sourcePage": "https://www.pexels.com/video/robot-movements-8087025/",
+      "creator": "Pavel Danilyuk",
+      "query": "advanced humanoid robot walking",
+      "duration": 19,
+      "width": 2160,
+      "height": 3840,
+      "url": "https://videos.pexels.com/video-files/8087025/8087025-uhd_2160_3840_25fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "8087021",
+      "sourcePage": "https://www.pexels.com/video/robot-doing-movements-8087021/",
+      "creator": "Pavel Danilyuk",
+      "query": "advanced humanoid robot walking",
+      "duration": 19,
+      "width": 2160,
+      "height": 3840,
+      "url": "https://videos.pexels.com/video-files/8087021/8087021-uhd_2160_3840_25fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "8087028",
+      "sourcePage": "https://www.pexels.com/video/robot-doing-movements-8087028/",
+      "creator": "Pavel Danilyuk",
+      "query": "advanced humanoid robot walking",
+      "duration": 17,
+      "width": 2160,
+      "height": 3840,
+      "url": "https://videos.pexels.com/video-files/8087028/8087028-uhd_2160_3840_25fps.mp4"
+    }
+  ]
+}

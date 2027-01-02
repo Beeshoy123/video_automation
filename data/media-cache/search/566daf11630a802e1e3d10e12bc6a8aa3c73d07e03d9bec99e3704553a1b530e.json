@@ -1,0 +1,67 @@
+{
+  "provider": "pexels",
+  "query": "global digital network map glowing",
+  "params": {
+    "orientation": "portrait",
+    "size": "medium",
+    "per_page": 5
+  },
+  "fetchedAt": 1791209953155,
+  "results": [
+    {
+      "provider": "pexels",
+      "assetId": "39636074",
+      "sourcePage": "https://www.pexels.com/video/dynamic-animation-of-golden-globe-lights-39636074/",
+      "creator": "Nicola Narracci",
+      "query": "global digital network map glowing",
+      "duration": 10,
+      "width": 1080,
+      "height": 1920,
+      "url": "https://videos.pexels.com/video-files/39636074/16896579_1080_1920_30fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "34342880",
+      "sourcePage": "https://www.pexels.com/video/futuristic-neon-green-topographic-animation-34342880/",
+      "creator": "Nicola Narracci",
+      "query": "global digital network map glowing",
+      "duration": 10,
+      "width": 1080,
+      "height": 1920,
+      "url": "https://videos.pexels.com/video-files/34342880/14549279_1080_1920_30fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "34342741",
+      "sourcePage": "https://www.pexels.com/video/dynamic-glowing-topographic-map-animation-34342741/",
+      "creator": "Nicola Narracci",
+      "query": "global digital network map glowing",
+      "duration": 10,
+      "width": 1080,
+      "height": 1920,
+      "url": "https://videos.pexels.com/video-files/34342741/14549271_1080_1920_30fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "34337855",
+      "sourcePage": "https://www.pexels.com/video/abstract-visualization-of-data-flow-on-globe-34337855/",
+      "creator": "Nicola Narracci",
+      "query": "global digital network map glowing",
+      "duration": 10,
+      "width": 1080,
+      "height": 1920,
+      "url": "https://videos.pexels.com/video-files/34337855/14546784_1080_1920_30fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "34336609",
+      "sourcePage": "https://www.pexels.com/video/dynamic-3d-data-visualization-of-network-flow-34336609/",
+      "creator": "Nicola Narracci",
+      "query": "global digital network map glowing",
+      "duration": 10,
+      "width": 1080,
+      "height": 1920,
+      "url": "https://videos.pexels.com/video-files/34336609/14545990_1080_1920_30fps.mp4"
+    }
+  ]
+}

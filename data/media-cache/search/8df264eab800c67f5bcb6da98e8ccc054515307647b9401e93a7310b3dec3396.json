@@ -1,0 +1,67 @@
+{
+  "provider": "pexels",
+  "query": "futuristic dashboard with graphs",
+  "params": {
+    "orientation": "portrait",
+    "size": "medium",
+    "per_page": 5
+  },
+  "fetchedAt": 1791210327557,
+  "results": [
+    {
+      "provider": "pexels",
+      "assetId": "35445228",
+      "sourcePage": "https://www.pexels.com/video/dynamic-stock-trading-on-tablets-with-charts-35445228/",
+      "creator": "Jakub Zerdzicki",
+      "query": "futuristic dashboard with graphs",
+      "duration": 8,
+      "width": 2160,
+      "height": 3840,
+      "url": "https://videos.pexels.com/video-files/35445228/15017124_2160_3840_25fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "38870378",
+      "sourcePage": "https://www.pexels.com/video/tablet-displaying-financial-growth-analysis-38870378/",
+      "creator": "Jakub Zerdzicki",
+      "query": "futuristic dashboard with graphs",
+      "duration": 28,
+      "width": 1080,
+      "height": 1920,
+      "url": "https://videos.pexels.com/video-files/38870378/16524213_1080_1920_25fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "38870320",
+      "sourcePage": "https://www.pexels.com/video/analyzing-financial-data-on-tablet-and-monitors-38870320/",
+      "creator": "Jakub Zerdzicki",
+      "query": "futuristic dashboard with graphs",
+      "duration": 14,
+      "width": 1080,
+      "height": 1920,
+      "url": "https://videos.pexels.com/video-files/38870320/16524140_1080_1920_25fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "38860085",
+      "sourcePage": "https://www.pexels.com/video/tablet-displaying-financial-bar-chart-analysis-38860085/",
+      "creator": "Jakub Zerdzicki",
+      "query": "futuristic dashboard with graphs",
+      "duration": 14,
+      "width": 1080,
+      "height": 1920,
+      "url": "https://videos.pexels.com/video-files/38860085/16518976_1080_1920_25fps.mp4"
+    },
+    {
+      "provider": "pexels",
+      "assetId": "38992894",
+      "sourcePage": "https://www.pexels.com/video/analyzing-business-growth-on-digital-tablet-38992894/",
+      "creator": "Jakub Zerdzicki",
+      "query": "futuristic dashboard with graphs",
+      "duration": 12,
+      "width": 1080,
+      "height": 1920,
+      "url": "https://videos.pexels.com/video-files/38992894/16589175_1080_1920_25fps.mp4"
+    }
+  ]
+}
